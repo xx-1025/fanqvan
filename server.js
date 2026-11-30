@@ -2608,7 +2608,15 @@ const WATCH_SYSTEM = [
   '   一是变化有多快 ——「汁两分钟就收下去一半」比「汁在收」有用得多；',
   '   二是该不该再开口 —— 刚说完十几秒就别重复；隔了几分钟还在恶化，就必须再说一次，',
   '   并且要说出「比几分钟前更……」让他知道严重程度。时间只能引用给你的数字，不许自己编。',
-  '只输出 JSON：{"see":"看见了什么，30字内","tip":"要做什么，没动作就空串","level":"danger|notice|quiet"}'
+  '只输出 JSON：{"see":"看见了什么，30字内","tip":"要做什么，没动作就空串","level":"danger|notice|quiet"}',
+  /* 下面这句是给 qwen3.8-max-0902 加的。实测它会「顺手」在后面继续写拆步骤、
+     给建议好几段（撞到 max_tokens 才停），把正确的那段淹没掉。
+     解析层已经改成按花括号逐段取（见 aiJson），这里再从源头压一道：
+     明确说「只要一个对象」「不要解释不要复述菜谱」，能省掉大部分多余输出，
+     也省 token。 */
+  '',
+  '只给这一个 JSON 对象本身：不要前言、不要解释、不要代码块标记，',
+  '不要再复述菜谱或另写建议。输出完这个对象就立刻停止。'
 ].join('\n');
 
 /* 一句话最多 26 个字。模型偶尔会写四十字，念出来快十秒 ——
@@ -2868,11 +2876,16 @@ async function aiRaw(system, user, opts) {
 /* 也能避免把 /uploads 的路径变成一个人人可用的 SSRF 入口。                */
 /* ------------------------------------------------------------------ */
 
-/* 实测这个 workspace 上可用的两支看图模型（2026-10-30 探测）：
-   qwen3-vl-plus / qwen3.8-omni-flash。qwen-vl-max、qwen-vl-plus 在这里是
-   404 model not exist，qwen2.5-vl-72b 是 403 没权限 —— 所以备用提示不能乱指。 */
-const AI_VISION_DEFAULT = 'qwen3-vl-plus';
-const AI_VISION_ALSO = 'qwen3.8-omni-flash';    // 默认那支不通时换这个
+/* 看图用哪支模型（2026-11-30 实测，不再是猜的）：
+   qwen3.8-max-0902 虽然是通用对话模型，**实测能看图且看得准** ——
+   喂一张随机画的几何题（蓝方/红圆/绿三角 + 数字 7391），形状、颜色、位置、
+   数字全部答对，还额外指出那个空心矩形。这种题不可能靠提示词猜出来。
+   所以默认就用它，一支模型同时管润色和看锅，少一份配置少一处对不上。
+   备用 qwen3-vl-plus 是专门的视觉模型，万一主模型那边接口改了能顶上。
+   （qwen-vl-max / qwen-vl-plus 在这个 workspace 是 404，qwen2.5-vl-72b 是 403，
+   备用提示不能乱指。qwen-mt-uni 是翻译专用，发图直接 400 url error。） */
+const AI_VISION_DEFAULT = 'qwen3.8-max-0902';
+const AI_VISION_ALSO = 'qwen3-vl-plus';        // 默认那支不通时换这个
 const LOOK_IMG_MAX = 2.2 * 1024 * 1024;         // base64 文本长度上限（原图约 1.6MB）
 
 function aiVisionModel() {
@@ -2970,11 +2983,50 @@ async function aiRawVision(system, text, imageUrl, opts) {
   }
 }
 
+/* 从模型输出里抠出**第一段完整的 JSON 对象**。
+   原来写的是 /{[\s\S]*}/ —— 贪婪匹配，从第一个 { 一路吃到最后一个 }。
+   模型只输出一段 JSON 时没事，多输出一段就废：换 qwen3.8-max-0902 之后实测
+   它会在正确的那段后面接着写「拆步骤」「建议」好几段（撞到 max_tokens 才停），
+   贪婪匹配把三段拼成一个，JSON.parse 直接失败，看锅功能静默失效。
+   现在改成按花括号配对扫：遇到 { 开始计深度，深度回到 0 就切一刀，
+   逐段试着 parse，返回第一个能解析成对象的。
+   （字符串里的花括号要跳过，否则 {"see":"用 { 花括号 } 包起来"} 会被切断。） */
 function aiJson(raw) {
   const s = String(raw || '').replace(/```json|```/g, '').trim();
-  try { return JSON.parse(s); } catch (e) {
-    const m = /{[\s\S]*}/.exec(s);
-    if (m) { try { return JSON.parse(m[0]); } catch (e2) { return null; } }
+  try {
+    const whole = JSON.parse(s);
+    if (whole && typeof whole === 'object') return whole;
+  } catch (e) { /* 整段不是纯 JSON，往下逐段扫 */ }
+
+  let depth = 0, start = -1, inStr = false, esc = false;
+  const cands = [];
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
+    if (inStr) {
+      if (esc) { esc = false; }
+      else if (c === '\\') { esc = true; }
+      else if (c === '"') { inStr = false; }
+      continue;
+    }
+    if (c === '"') { inStr = true; continue; }
+    if (c === '{') {
+      if (depth === 0) start = i;
+      depth++;
+    } else if (c === '}') {
+      if (depth > 0) {
+        depth--;
+        if (depth === 0 && start >= 0) {
+          cands.push(s.slice(start, i + 1));
+          start = -1;
+        }
+      }
+    }
+  }
+  for (const c of cands) {
+    try {
+      const o = JSON.parse(c);
+      if (o && typeof o === 'object') return o;
+    } catch (e) { /* 这一段不完整，试下一段 */ }
   }
   return null;
 }
