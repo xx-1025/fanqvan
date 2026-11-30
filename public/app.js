@@ -2949,6 +2949,9 @@ function chefHello(dish) {
   const f = CHEF_HELLO[chefRole().id] || CHEF_HELLO.custom;
   return f(dish);
 }
+/* 有自己形象的角色：目前只有阿七（四帧 460×577，和 小饭 同画布）。
+   其余先借小饭的身子——声音已经换了，脸还没换，好过让灶台边没人。 */
+function chefArt() { return chefRole().id === 'a7' ? 'a7' : ''; }
 
 /* ---------------- 小饭 · 陪着做（可选功能） ----------------
    和「照着做一遍」是并列的两件事：步骤、计时、食谱归 cook 层，
@@ -2981,7 +2984,9 @@ async function cookChefToggle() {
       dish: c.dish || '',
       step: cookStepPayload(),
       voice: chefVoice(),
-      hello: chefHello
+      hello: chefHello,
+      art: chefArt(),
+      name: chefName()
     });
     /* 摄像头授权弹窗可能停很久。等回来时用户可能已经把做饭模式关了 ——
        那就别再留一个没人管的预览窗在后台耗电。 */

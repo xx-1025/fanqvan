@@ -1,4 +1,4 @@
-/* 小饭 · 陪着做（可选功能层）
+/* 陪做小窗（可选功能层）：谁在说话由角色决定，形象也跟着换
    ---------------------------------------------------------------
    和「照着做一遍」并列，不是替代它：用户进做饭模式后自己决定要不要开。
 
@@ -35,9 +35,13 @@
     step: null,
     /* 谁在说话：voice = {rate,pitch}，hello = 开场白函数。都由 app.js 按当前
        陪做角色传进来。不在这里按名字判断角色 —— 自定义角色只存在于前端，
-       服务端不知道它叫什么，两边各写一份必然对不上。 */
+       服务端不知道它叫什么，两边各写一份必然对不上。
+       art 是形象：空 = 小饭，'a7' = 阿七。两种图同画布 460×577、脚底对齐，
+       换人不会让窗口跟着跳。 */
     voice: null,
     hello: null,
+    art: '',
+    name: '',
     lastSee: '',
     sent: 0,
     inflight: 0,
@@ -116,7 +120,7 @@
             '<button class="fqc-ic" data-fqc="off" title="不让它看">' + iconOff() + '</button>' +
           '</div>' +
         '</div>' +
-        '<img class="fqc-chef" src="/assets/chef/stand.webp?v=3" alt="">' +
+        '<img class="fqc-chef" src="' + frameUrl('stand') + '" alt="">' +
         '<div class="fqc-bub" id="fqc-bub"></div>' +
         /* 延迟挂在窗口下沿：灶台边判断「是网慢还是镜头看不清」全靠这个数，
            但它不是给用户读的诗，所以只占一行 11px，不给它抢画面。 */
@@ -279,10 +283,24 @@
      四张图同一个角色、同一个画布（460×577），换帧不会有任何位移。 */
   var FRAME_OF = { idle: 'stand', think: 'stand', talk: 'stand', notice: 'point', danger: 'alarm', greet: 'wave' };
 
+  /* 形象按角色换：默认是小饭，选了阿七就用阿七的四帧。
+     没配图的角色（柒 / 阿May / 老K / 自定义）先借小饭的身子 ——
+     声音已经换了，脸还没换，好过让灶台边没人。 */
+  /* v 是图片自己的指纹：换了图必须 +1，否则老用户拿到的是缓存里那张。
+     （assetVersion 只给 JS/CSS 算，管不到图片。） */
+  var ART = {
+    a7: { base: '/assets/chef/a7-', v: 1 }
+  };
+  var ART_DEFAULT = { base: '/assets/chef/', v: 3 };
+  function artOf() { return ART[S.art] || ART_DEFAULT; }
+  function frameUrl(f) {
+    var a = artOf();
+    return a.base + f + '.webp?v=' + a.v;
+  }
+
   function setFrame(s) {
     if (!chefEl) return;
-    var f = FRAME_OF[s] || 'stand';
-    var url = '/assets/chef/' + f + '.webp?v=3';
+    var url = frameUrl(FRAME_OF[s] || 'stand');
     if (chefEl.getAttribute('src') !== url) chefEl.setAttribute('src', url);
   }
 
@@ -290,7 +308,7 @@
   function warmFrames() {
     ['stand', 'wave', 'point', 'alarm'].forEach(function (f) {
       var im = new Image();
-      im.src = '/assets/chef/' + f + '.webp?v=3';
+      im.src = frameUrl(f);
     });
   }
 
@@ -770,6 +788,9 @@
       if (opts.step) setStep(opts.step);
       return Promise.resolve(true);
     }
+    /* art 必须在 ensureDom 之前定：那个 <img> 的初始 src 就是按角色拼的。 */
+    S.art = String(opts.art || '');
+    S.name = String(opts.name || '').slice(0, 12);
     ensureDom();
     S.open = true;
     S.dish = String(opts.dish || '').slice(0, 40);
@@ -789,6 +810,11 @@
     try { S.mute = localStorage.getItem(MUTE_KEY) === '1'; } catch (e) {}
     el.classList.add('on');
     el.classList.toggle('mute', S.mute);
+    /* 小窗是复用的：上次可能还是别人的脸。开场那一帧先按当前角色换掉，
+       免得先闪一下小饭再变阿七。 */
+    if (chefEl) chefEl.setAttribute('data-art', S.art);
+    setFrame('idle');
+    if (win) win.setAttribute('aria-label', (S.name || '小饭') + '正在看着锅');
     setSt('开机中…', 'think');
     if (latEl) { latEl.textContent = ''; latEl.classList.remove('slow'); }
     warmFrames();

@@ -1070,6 +1070,9 @@ img { display: block; }
   transform-origin: 50% 96%;
   animation: fqc-breathe 4.6s ease-in-out infinite;
 }
+/* 阿七是瘦长的全身像（画布同高，人却窄一半），按同一个 96px 高站上去
+   会显得比小饭小一号。所以给形象单独一档高度——只调他，不动别人。 */
+.fqc-chef[data-art="a7"] { height: calc(var(--chef-h) * 1.22); }
 .fqc-chef[data-st="think"] { animation: fqc-think 1.5s ease-in-out infinite; }
 .fqc-chef[data-st="talk"] { animation: fqc-talk .46s ease-in-out infinite; }
 .fqc-chef[data-st="danger"] { animation: fqc-jump .42s ease-in-out 3; }
