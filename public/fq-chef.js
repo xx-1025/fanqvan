@@ -42,6 +42,8 @@
     hello: null,
     art: '',
     name: '',
+    trick: false,
+    trickT: 0,
     lastSee: '',
     sent: 0,
     inflight: 0,
@@ -65,6 +67,7 @@
   };
 
   var el = null, win = null, video = null, chefEl = null, bubEl = null, stEl = null, seeEl = null;
+  var scEl = null;
   var latEl = null;
   var stream = null, snapCv = null, miniCv = null;
   var cam = { w: 0, h: 0, facing: '', track: null };
@@ -121,6 +124,7 @@
           '</div>' +
         '</div>' +
         '<img class="fqc-chef" src="' + frameUrl('stand') + '" alt="">' +
+        '<img class="fqc-scissor" alt="" aria-hidden="true">' +
         '<div class="fqc-bub" id="fqc-bub"></div>' +
         /* 延迟挂在窗口下沿：灶台边判断「是网慢还是镜头看不清」全靠这个数，
            但它不是给用户读的诗，所以只占一行 11px，不给它抢画面。 */
@@ -131,12 +135,15 @@
     win = el.querySelector('.fqc-win');
     video = el.querySelector('.fqc-v');
     chefEl = el.querySelector('.fqc-chef');
+    scEl = el.querySelector('.fqc-scissor');
     bubEl = el.querySelector('.fqc-bub');
     stEl = el.querySelector('.fqc-st');
     seeEl = el.querySelector('.fqc-see');
     latEl = el.querySelector('.fqc-lat');
 
     el.addEventListener('click', function (e) {
+      /* 点人像再耍一次剪刀（只有配了剪刀层的角色会返回 true） */
+      if (e.target === chefEl && playTrick()) return;
       var b = e.target.closest ? e.target.closest('[data-fqc]') : null;
       if (!b) return;
       var act = b.getAttribute('data-fqc');
@@ -289,7 +296,8 @@
   /* v 是图片自己的指纹：换了图必须 +1，否则老用户拿到的是缓存里那张。
      （assetVersion 只给 JS/CSS 算，管不到图片。） */
   var ART = {
-    a7: { base: '/assets/chef/a7-', v: 1 }
+    /* trick: 这一套图有「空手」底图 + 单独的剪刀层，能演甩剪刀 */
+    a7: { base: '/assets/chef/a7-', v: 1, trick: true }
   };
   var ART_DEFAULT = { base: '/assets/chef/', v: 3 };
   function artOf() { return ART[S.art] || ART_DEFAULT; }
@@ -300,13 +308,44 @@
 
   function setFrame(s) {
     if (!chefEl) return;
+    if (S.trick) endTrick();      // 要换成招手/指锅/报警，先把剪刀收回来
     var url = frameUrl(FRAME_OF[s] || 'stand');
     if (chefEl.getAttribute('src') !== url) chefEl.setAttribute('src', url);
   }
 
+  /* 阿七的招牌动作：剪刀甩上天翻两圈，接住。
+     做法是「换一张空手的底图 + 把剪刀单独一层甩出去」——
+     没有空手底图就一定会穿帮（原地那把静止的剪刀会跟飞起来的重影）。
+     没配这一套图的角色直接不做，不要退化成「抬一下手」，那不是他。 */
+  function playTrick() {
+    var a = ART[S.art];
+    if (!a || !a.trick || !chefEl || !scEl) return false;
+    if (S.trick) return false;
+    S.trick = true;
+    if (chefEl) chefEl.setAttribute('data-st', 'idle');
+    chefEl.setAttribute('src', frameUrl('empty'));
+    scEl.setAttribute('data-art', S.art);
+    scEl.setAttribute('src', frameUrl('scissor'));
+    scEl.classList.add('on');
+    void scEl.offsetWidth;          // 强制重排，动画才会从头播
+    scEl.classList.add('go');
+    S.trickT = setTimeout(endTrick, 1700);
+    return true;
+  }
+
+  function endTrick() {
+    if (S.trickT) { clearTimeout(S.trickT); S.trickT = 0; }
+    if (!S.trick) return;
+    S.trick = false;
+    if (scEl) scEl.classList.remove('go', 'on');
+    if (chefEl) chefEl.setAttribute('src', frameUrl('stand'));
+  }
+
   /* 换姿势前先解码，否则第一次切过去会闪一下白 */
   function warmFrames() {
-    ['stand', 'wave', 'point', 'alarm'].forEach(function (f) {
+    var list = ['stand', 'wave', 'point', 'alarm'];
+    if (ART[S.art] && ART[S.art].trick) list = list.concat(['empty', 'scissor']);
+    list.forEach(function (f) {
       var im = new Image();
       im.src = frameUrl(f);
     });
@@ -834,7 +873,7 @@
                               : '我看着火，有事我出声。'), '', 6400);
         /* 一边说一边抬手打招呼 —— 第一次见面，先让它「露个脸」。
            放在 say 之后：say 会把姿势设成站着说，这里再盖成招手。 */
-        chefSet('greet', 2800);
+        if (!playTrick()) chefSet('greet', 2800);
         /* 小窗默认在右下角，一定压住一部分步骤文字。
            不教的话没人知道能拖 —— 和演示页同一个坑。 */
         setTimeout(function () {
@@ -925,6 +964,7 @@
     if (S.tickTimer) { clearInterval(S.tickTimer); S.tickTimer = 0; }
     if (bubT) { clearTimeout(bubT); bubT = 0; }
     if (chefT) { clearTimeout(chefT); chefT = 0; }
+    endTrick();
     if (el) {
       el.classList.remove('on');
       if (bubEl) bubEl.classList.remove('on');
