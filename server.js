@@ -2686,7 +2686,18 @@ function aiLocalAllowed() {
   return v === '1' || v === 'true' || v === 'on' || v === 'yes';
 }
 
+/* 联调/截屏时把云端彻底关掉：FQ_AI_OFF=1。
+   为什么需要它：本地起的服务读的是同一份 ai.config.json，也就是**同一个 key**。
+   只是打开陪做小窗看动效，它每几秒就会调一次 /api/watch/frame 看锅 ——
+   那是真金白银的额度。有这个开关就不会出网，走的是本地判断那一路。
+   部署时不带这个变量，线上照旧。 */
+function aiOff() {
+  const v = String(process.env.FQ_AI_OFF || '').trim().toLowerCase();
+  return v === '1' || v === 'true' || v === 'on' || v === 'yes';
+}
+
 function aiCloudKey() {
+  if (aiOff()) return '';
   return process.env.FQ_AI_KEY || process.env.AI_API_KEY || '';
 }
 
@@ -2872,6 +2883,7 @@ function aiVisionBase() {
   return (b || String(process.env.FQ_AI_BASE || 'https://api.deepseek.com/v1')).replace(/\/+$/, '');
 }
 function aiVisionKey() {
+  if (aiOff()) return '';
   return String(process.env.FQ_AI_VISION_KEY || '').trim() || aiCloudKey();
 }
 

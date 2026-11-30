@@ -42,8 +42,10 @@
     hello: null,
     art: '',
     name: '',
-    trick: false,
-    trickT: 0,
+    acting: '',      /* 正在播的动作名，空 = 静止 */
+    actT: 0,         /* 动作结束定时 */
+    nextT: 0,        /* 下一个动作的排期 */
+    lastAct: '',
     lastSee: '',
     sent: 0,
     inflight: 0,
@@ -67,7 +69,7 @@
   };
 
   var el = null, win = null, video = null, chefEl = null, bubEl = null, stEl = null, seeEl = null;
-  var scEl = null;
+  var scEl = null, sciEl = null;
   var latEl = null;
   var stream = null, snapCv = null, miniCv = null;
   var cam = { w: 0, h: 0, facing: '', track: null };
@@ -123,8 +125,10 @@
             '<button class="fqc-ic" data-fqc="off" title="不让它看">' + iconOff() + '</button>' +
           '</div>' +
         '</div>' +
-        '<img class="fqc-chef" src="' + frameUrl('stand') + '" alt="">' +
-        '<img class="fqc-scissor" alt="" aria-hidden="true">' +
+        '<img class="fqc-chef" src="' + frameUrl(ART[S.art] && ART[S.art].trick ? 'empty' : 'stand') + '" alt="">' +
+        /* 剪刀两层：外层跟人物一起呼吸/说话抖，内层做动作。
+           一个元素同一时间只能跑一条 transform 动画，合起来会「一转剪刀就不呼吸了」。 */
+        '<span class="fqc-sci" aria-hidden="true"><img class="fqc-scissor" alt=""></span>' +
         '<div class="fqc-bub" id="fqc-bub"></div>' +
         /* 延迟挂在窗口下沿：灶台边判断「是网慢还是镜头看不清」全靠这个数，
            但它不是给用户读的诗，所以只占一行 11px，不给它抢画面。 */
@@ -135,6 +139,7 @@
     win = el.querySelector('.fqc-win');
     video = el.querySelector('.fqc-v');
     chefEl = el.querySelector('.fqc-chef');
+    sciEl = el.querySelector('.fqc-sci');
     scEl = el.querySelector('.fqc-scissor');
     bubEl = el.querySelector('.fqc-bub');
     stEl = el.querySelector('.fqc-st');
@@ -142,8 +147,8 @@
     latEl = el.querySelector('.fqc-lat');
 
     el.addEventListener('click', function (e) {
-      /* 点人像再耍一次剪刀（只有配了剪刀层的角色会返回 true） */
-      if (e.target === chefEl && playTrick()) return;
+      /* 点人像：换个动作再耍一次（只有配了剪刀层的角色会返回 true） */
+      if (e.target === chefEl && playAct()) { queueAct(); return; }
       var b = e.target.closest ? e.target.closest('[data-fqc]') : null;
       if (!b) return;
       var act = b.getAttribute('data-fqc');
@@ -306,39 +311,93 @@
     return a.base + f + '.webp?v=' + a.v;
   }
 
-  function setFrame(s) {
-    if (!chefEl) return;
-    if (S.trick) endTrick();      // 要换成招手/指锅/报警，先把剪刀收回来
-    var url = frameUrl(FRAME_OF[s] || 'stand');
-    if (chefEl.getAttribute('src') !== url) chefEl.setAttribute('src', url);
+  function setSrc(url) {
+    if (chefEl && chefEl.getAttribute('src') !== url) chefEl.setAttribute('src', url);
   }
 
-  /* 阿七的招牌动作：剪刀甩上天翻两圈，接住。
-     做法是「换一张空手的底图 + 把剪刀单独一层甩出去」——
-     没有空手底图就一定会穿帮（原地那把静止的剪刀会跟飞起来的重影）。
-     没配这一套图的角色直接不做，不要退化成「抬一下手」，那不是他。 */
-  function playTrick() {
+  /* 阿七这一套有「空手底图 + 独立剪刀层」，所以「拿在手里」这个常态
+     本身就是两层叠出来的。人物图在这个状态下**永不更换** ——
+     所有小动作只改剪刀层的 transform，动作之间没有任何换图、没有重新解码。
+     上一版「卡卡的」根子就在这：抛完把 src 从 empty 换回 stand，
+     两张不同的文件，浏览器要重新解码重绘，中间必然掉一帧。 */
+  function setFrame(s) {
+    if (!chefEl) return;
     var a = ART[S.art];
-    if (!a || !a.trick || !chefEl || !scEl) return false;
-    if (S.trick) return false;
-    S.trick = true;
-    if (chefEl) chefEl.setAttribute('data-st', 'idle');
-    chefEl.setAttribute('src', frameUrl('empty'));
-    scEl.setAttribute('data-art', S.art);
-    scEl.setAttribute('src', frameUrl('scissor'));
-    scEl.classList.add('on');
-    void scEl.offsetWidth;          // 强制重排，动画才会从头播
-    scEl.classList.add('go');
-    S.trickT = setTimeout(endTrick, 1700);
+    var held = !!(a && a.trick && scEl && sciEl);
+    var f = FRAME_OF[s] || 'stand';
+
+    if (held && f === 'stand') {
+      setSrc(frameUrl('empty'));
+      sciEl.setAttribute('data-art', S.art);
+      /* 和人物同一帧设 data-st —— 同一起播点，呼吸/说话才对得上，
+         否则手抬了 2px、剪刀还在原地，一眼假。 */
+      sciEl.setAttribute('data-st', s);
+      if (scEl.getAttribute('src') !== frameUrl('scissor')) scEl.setAttribute('src', frameUrl('scissor'));
+      sciEl.classList.add('on');
+      return;
+    }
+
+    /* 招手 / 指锅 / 报警那些图里自带剪刀，剪刀层必须收 —— 否则重影 */
+    if (sciEl) sciEl.classList.remove('on');
+    endAct();
+    setSrc(frameUrl(f));
+  }
+
+  var ACT_MS = { spin: 1450, toss: 1800, flip: 950, flick: 560 };
+  /* 权重：转剪刀是招牌，出现得勤一点；flick 是碎动作，只用来「别死机」 */
+  var ACT_POOL = ['spin', 'toss', 'spin', 'flip', 'flick'];
+
+  function actReady() {
+    var a = ART[S.art];
+    return !!(a && a.trick && chefEl && scEl && sciEl && S.open);
+  }
+
+  function pickAct() {
+    var n = ACT_POOL[Math.floor(Math.random() * ACT_POOL.length)];
+    if (n === S.lastAct) n = ACT_POOL[(ACT_POOL.indexOf(n) + 1) % ACT_POOL.length];
+    S.lastAct = n;
+    return n;
+  }
+
+  /* 演一个动作。只加一个 class，剩下的交给关键帧 ——
+     每个动作的最后一帧都回到 rotate 的 360 整数倍、translate 0，
+     所以摘掉 class 时和起始帧像素级相同，接回静止看不出来。 */
+  function playAct(name) {
+    if (!actReady()) return false;
+    if (sciEl && !sciEl.classList.contains('on')) return false;  /* 正在用别的姿势图，别演 */
+    if (S.acting) endAct();
+    name = name || pickAct();
+    S.acting = name;
+    if (scEl) {
+      scEl.classList.remove('t-spin', 't-toss', 't-flip', 't-flick');
+      void scEl.offsetWidth;          /* 强制重排，同名动作才会从头播 */
+      scEl.classList.add('t-' + name);
+    }
+    S.actT = setTimeout(endAct, ACT_MS[name] + 90);
     return true;
   }
 
-  function endTrick() {
-    if (S.trickT) { clearTimeout(S.trickT); S.trickT = 0; }
-    if (!S.trick) return;
-    S.trick = false;
-    if (scEl) scEl.classList.remove('go', 'on');
-    if (chefEl) chefEl.setAttribute('src', frameUrl('stand'));
+  function endAct() {
+    if (S.actT) { clearTimeout(S.actT); S.actT = 0; }
+    if (!S.acting) return;
+    S.acting = '';
+    if (scEl) {
+      scEl.classList.remove('t-spin', 't-toss', 't-flip', 't-flick');
+      void scEl.offsetWidth;
+    }
+  }
+
+  /* 顺手排下一次。间隔 6~10 秒 —— 太密像抽风，太疏又回到「演完就死机」。
+     不传 delay 就是随机；点人像后用 queueAct() 重置计时。 */
+  function queueAct(delay) {
+    if (S.nextT) { clearTimeout(S.nextT); S.nextT = 0; }
+    if (!S.open || !actReady()) return;
+    S.nextT = setTimeout(function () {
+      S.nextT = 0;
+      if (!S.open) return;
+      playAct();
+      queueAct();
+    }, delay == null ? (5800 + Math.random() * 4200) : delay);
   }
 
   /* 换姿势前先解码，否则第一次切过去会闪一下白 */
@@ -873,7 +932,10 @@
                               : '我看着火，有事我出声。'), '', 6400);
         /* 一边说一边抬手打招呼 —— 第一次见面，先让它「露个脸」。
            放在 say 之后：say 会把姿势设成站着说，这里再盖成招手。 */
-        if (!playTrick()) chefSet('greet', 2800);
+        /* 阿七不招手 —— 他出场就是站在那儿转剪刀，比招手更像他。
+           没配剪刀层的角色还是走原来的招手。 */
+        if (!actReady() || !ART[S.art].trick) chefSet('greet', 2800);
+        else queueAct(700);
         /* 小窗默认在右下角，一定压住一部分步骤文字。
            不教的话没人知道能拖 —— 和演示页同一个坑。 */
         setTimeout(function () {
@@ -964,7 +1026,8 @@
     if (S.tickTimer) { clearInterval(S.tickTimer); S.tickTimer = 0; }
     if (bubT) { clearTimeout(bubT); bubT = 0; }
     if (chefT) { clearTimeout(chefT); chefT = 0; }
-    endTrick();
+    if (S.nextT) { clearTimeout(S.nextT); S.nextT = 0; }
+    endAct();
     if (el) {
       el.classList.remove('on');
       if (bubEl) bubEl.classList.remove('on');

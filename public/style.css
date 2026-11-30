@@ -1085,46 +1085,117 @@ img { display: block; }
 .fqc-chef[data-st="notice"] { animation: fqc-point 1.6s ease-in-out infinite; }
 /* 剪刀是独立一层：和人物同一张画布（460×577），所以只要定位参数完全一样，
    天然就严丝合缝地叠上去，不需要维护第二套坐标。
-   平时藏着 —— 静止画面里那把剪刀本来就画在人物图上。 */
-.fqc-scissor {
+   分两层是必须的：外层跟人物一起呼吸/说话抖，内层做动作 ——
+   一个元素同一时间只能跑一条 transform 动画，合成一个就会「一转剪刀就不呼吸了」。 */
+.fqc-sci {
   position: absolute; right: -2px; bottom: 100%;
   /* 宽度必须写死：auto 时这张图还没有 src，宽度算成 0，
      于是关键帧里的 translate(-12%) 永远是 0 —— 剪刀只会直上直下。 */
   height: var(--chef-h); width: calc(var(--chef-h) * 460 / 577);
   margin-bottom: -3px;
   pointer-events: none; user-select: none;
-  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, .42));
-  visibility: hidden; opacity: 0;
-  /* 压过气泡：飞起来那一刻它是个前景物体，挡在字前面才对。
-     藏在气泡后面就完全看不见了 —— 一次 0.2 秒的遮挡比「没动」强。 */
+  /* 压过气泡：抛起来那一刻它是个前景物体，挡在字前面才对。 */
   z-index: 1;
-  /* 轴心 = 柄环中心（画布 130.9, 334.6），剪刀绕指间翻 */
-  transform-origin: 28.45% 58%;
+  visibility: hidden; opacity: 0;
   will-change: transform;
+  /* 和 .fqc-chef 的基础动画同一条：人物在呼吸，剪刀跟着。 */
+  animation: fqc-breathe 4.6s ease-in-out infinite;
 }
-.fqc-scissor[data-art="a7"] {
+.fqc-sci[data-art="a7"] {
   height: calc(var(--chef-h) * 1.22);
   width: calc(var(--chef-h) * 1.22 * 460 / 577);
 }
-.fqc-scissor.on { visibility: visible; opacity: 1; }
+.fqc-sci.on { visibility: visible; opacity: 1; }
+/* 参数和 .fqc-chef 那两条逐字一致，而且由 setFrame 在同一帧设 data-st，
+   同一刻起播 —— 手抬 2px 剪刀也抬 2px。 */
+.fqc-sci[data-st="talk"]  { animation: fqc-talk .42s ease-in-out infinite; }
+.fqc-sci[data-st="think"] { animation: fqc-think 2.4s ease-in-out infinite; }
 
-/* 耍剪刀：下沉蓄力 → 甩上天翻两圈 → 落回手里。
-   抛物线靠分段缓动做（起手 ease-in、上升后段变慢、下落加速），
-   给一条 linear 会像电梯升降，不是「甩」。
-   方向偏左上：人站在窗口右上角，正上方是气泡，只能往空的那边走。 */
-@keyframes fqc-trick {
-  0%   { transform: translate(0, 0) rotate(0deg); animation-timing-function: cubic-bezier(.4,0,.8,.6); }
-  9%   { transform: translate(3%, 6%) rotate(-18deg); animation-timing-function: cubic-bezier(.15,.65,.4,1); }
-  34%  { transform: translate(-10%, -92%) rotate(300deg) scale(1.1); animation-timing-function: ease-out; }
-  50%  { transform: translate(-13%, -130%) rotate(430deg) scale(1.16); animation-timing-function: cubic-bezier(.55,0,.9,.55); }
-  72%  { transform: translate(-7%, -40%) rotate(600deg) scale(1.05); animation-timing-function: ease-in; }
-  88%  { transform: translate(3%, 5%) rotate(706deg) scale(1); animation-timing-function: cubic-bezier(.2,.7,.45,1); }
-  100% { transform: translate(0, 0) rotate(720deg); }
+/* 动作层。轴心 = 柄环中心（画布 130.9, 334.6），
+   所以旋转看起来是「绕指间转」，不是「整把剪刀在原地打转」。 */
+.fqc-scissor {
+  display: block; width: 100%; height: 100%;
+  transform-origin: 28.45% 58%;
+  will-change: transform;
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, .42));
+  transition: filter .14s linear;
 }
-.fqc-scissor.go { animation: fqc-trick 1.55s both; }
-/* 关掉了动态效果的人：不抛，直接回到手里。别拿这个当炫技的借口。 */
+/* 动作期间给剪刀一圈白光。为什么必须加：它飞来飞去会经过深色气泡，
+   银灰刀刃压在深棕上基本等于看不见 —— 上一版「看着像没动」有一半是这个。
+   只加在动作上，静止时和原图完全一致。 */
+.fqc-scissor[class*="t-"] {
+  /* 只留一层光：drop-shadow 每帧都要重算，叠三层在手机上是真掉帧。
+     白光 + 原图自带的黑描边已经够读，不必再加投影。 */
+  filter: brightness(1.07) drop-shadow(0 0 3px rgba(255, 255, 255, .95));
+}
+
+/* ---- 四个小动作 ----
+   共同点：最后一帧一定回到 rotate 的 360 整数倍 + translate 0，
+   所以摘掉 class 的那一刻和起始帧像素级相同，接回静止看不出来。 */
+
+/* 1. 单手转剪刀：绕指两圈，边转边把剪刀拎离身体一点。
+   为什么要离体：剪刀是画在胸前的，原地转会让刀刃一直刮着卫衣，
+   在小尺寸下看起来像「贴在衣服上的贴纸在抖」，不像在转。
+   抬到身体左侧的空处，再放大一圈，转才看得见。
+   中段 linear 是关键 —— 转笔就是匀速转，给 ease 会变成「慢慢拧」。 */
+@keyframes fqc-act-spin {
+  0%   { transform: translate(0, 0) rotate(0deg) scale(1); animation-timing-function: cubic-bezier(.4, .02, .7, 1); }
+  7%   { transform: translate(-2%, 3%) rotate(-16deg) scale(1.04); animation-timing-function: cubic-bezier(.3, 0, .5, 1); }
+  /* 往身体左侧让开：抬太高会挡脸，贴着躯干又像贴纸，只有在旁边空处转才读得出来 */
+  18%  { transform: translate(-11%, -6%) rotate(96deg) scale(1.24); animation-timing-function: linear; }
+  84%  { transform: translate(-11%, -7%) rotate(648deg) scale(1.26); animation-timing-function: cubic-bezier(.2, .6, .4, 1); }
+  93%  { transform: translate(-4%, -1%) rotate(702deg) scale(1.08); animation-timing-function: ease-out; }
+  100% { transform: translate(0, 0) rotate(720deg) scale(1); }
+}
+.fqc-scissor.t-spin { animation: fqc-act-spin 1.45s both; }
+
+/* 2. 抛接：蓄力下沉 → 甩上去 → 顶点几乎停住 → 越落越快 → 接住压手。
+   全部 linear，速度变化交给「点与点的间距」。
+   上一版是每段各带一条缓动，曲线在接缝处对不上，看起来一顿一顿。 */
+@keyframes fqc-act-toss {
+  0%   { transform: translate(0, 0) rotate(0deg) scale(1); }
+  7%   { transform: translate(1%, 4%) rotate(-12deg) scale(.985); }
+  13%  { transform: translate(0, -12%) rotate(46deg) scale(1); }
+  21%  { transform: translate(-3%, -42%) rotate(130deg) scale(1.04); }
+  29%  { transform: translate(-6%, -70%) rotate(214deg) scale(1.07); }
+  37%  { transform: translate(-8%, -92%) rotate(298deg) scale(1.09); }
+  45%  { transform: translate(-9%, -103%) rotate(376deg) scale(1.1); }
+  53%  { transform: translate(-9%, -101%) rotate(424deg) scale(1.1); }
+  62%  { transform: translate(-7%, -78%) rotate(490deg) scale(1.07); }
+  72%  { transform: translate(-4%, -44%) rotate(566deg) scale(1.04); }
+  82%  { transform: translate(-1%, -12%) rotate(640deg) scale(1.01); }
+  90%  { transform: translate(2%, 5%) rotate(692deg) scale(.98); }
+  95%  { transform: translate(0, -1%) rotate(714deg) scale(1); }
+  100% { transform: translate(0, 0) rotate(720deg) scale(1); }
+}
+.fqc-scissor.t-toss { animation: fqc-act-toss 1.8s linear both; }
+
+/* 3. 翻腕看一眼：抬起来翻半圈，停一下再翻回来。
+   幅度比抛接小，节奏更松，用来换口味。 */
+@keyframes fqc-act-flip {
+  0%   { transform: translate(0, 0) rotate(0deg) scale(1); animation-timing-function: cubic-bezier(.3, .1, .4, 1); }
+  24%  { transform: translate(-9%, -16%) rotate(-96deg) scale(1.14); animation-timing-function: ease-out; }
+  42%  { transform: translate(-10%, -19%) rotate(-188deg) scale(1.16); animation-timing-function: cubic-bezier(.5, 0, .6, 1); }
+  66%  { transform: translate(-8%, -13%) rotate(-262deg) scale(1.12); animation-timing-function: cubic-bezier(.2, .7, .3, 1); }
+  88%  { transform: translate(0, -2%) rotate(-340deg) scale(1.02); animation-timing-function: ease-out; }
+  100% { transform: translate(0, 0) rotate(-360deg) scale(1); }
+}
+.fqc-scissor.t-flip { animation: fqc-act-flip .95s both; }
+
+/* 4. 手腕一抖：甩掉刃上的水那种。幅度很小，只用来在两次大动作之间「活着」。 */
+@keyframes fqc-act-flick {
+  0%   { transform: translate(0, 0) rotate(0deg); animation-timing-function: ease-out; }
+  18%  { transform: translate(1%, -4%) rotate(15deg); animation-timing-function: ease-in-out; }
+  34%  { transform: translate(0, 3%) rotate(-10deg); animation-timing-function: ease-in-out; }
+  52%  { transform: translate(-1%, -2%) rotate(6deg); animation-timing-function: ease-out; }
+  72%  { transform: translate(0, 1%) rotate(-2deg); animation-timing-function: ease-in-out; }
+  100% { transform: translate(0, 0) rotate(0deg); }
+}
+.fqc-scissor.t-flick { animation: fqc-act-flick .56s both; }
+
+/* 关掉了动态效果的人：动作全部压成 0.01s，等于不演。别拿这个当炫技的借口。 */
 @media (prefers-reduced-motion: reduce) {
-  .fqc-scissor.go { animation-duration: .01s; }
+  .fqc-scissor[class*="t-"] { animation-duration: .01s; }
 }
 
 #fq-chef.mute .fqc-chef { opacity: .58; filter: grayscale(.4) drop-shadow(0 3px 6px rgba(0, 0, 0, .3)); }
