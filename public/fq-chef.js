@@ -69,7 +69,6 @@
   };
 
   var el = null, win = null, video = null, chefEl = null, bubEl = null, stEl = null, seeEl = null;
-  var scEl = null, sciEl = null;
   var latEl = null;
   var stream = null, snapCv = null, miniCv = null;
   var cam = { w: 0, h: 0, facing: '', track: null };
@@ -125,10 +124,7 @@
             '<button class="fqc-ic" data-fqc="off" title="不让它看">' + iconOff() + '</button>' +
           '</div>' +
         '</div>' +
-        '<img class="fqc-chef" src="' + frameUrl(ART[S.art] && ART[S.art].trick ? 'empty' : 'stand') + '" alt="">' +
-        /* 剪刀两层：外层跟人物一起呼吸/说话抖，内层做动作。
-           一个元素同一时间只能跑一条 transform 动画，合起来会「一转剪刀就不呼吸了」。 */
-        '<span class="fqc-sci" aria-hidden="true"><img class="fqc-scissor" alt=""></span>' +
+        '<img class="fqc-chef" src="' + frameUrl(S.art === 'a7' ? 'spin-1' : 'stand') + '" alt="">' +
         '<div class="fqc-bub" id="fqc-bub"></div>' +
         /* 延迟挂在窗口下沿：灶台边判断「是网慢还是镜头看不清」全靠这个数，
            但它不是给用户读的诗，所以只占一行 11px，不给它抢画面。 */
@@ -139,8 +135,6 @@
     win = el.querySelector('.fqc-win');
     video = el.querySelector('.fqc-v');
     chefEl = el.querySelector('.fqc-chef');
-    sciEl = el.querySelector('.fqc-sci');
-    scEl = el.querySelector('.fqc-scissor');
     bubEl = el.querySelector('.fqc-bub');
     stEl = el.querySelector('.fqc-st');
     seeEl = el.querySelector('.fqc-see');
@@ -301,8 +295,18 @@
   /* v 是图片自己的指纹：换了图必须 +1，否则老用户拿到的是缓存里那张。
      （assetVersion 只给 JS/CSS 算，管不到图片。） */
   var ART = {
-    /* trick: 这一套图有「空手」底图 + 单独的剪刀层，能演甩剪刀 */
-    a7: { base: '/assets/chef/a7-', v: 1, trick: true }
+    /* 阿七这一套是**逐帧动画**，不是「一张图 + 转剪刀层」。
+       上一版把剪刀抠出来单独转，怎么调都像一张贴纸在飘：
+       刀柄的透视、手指的遮挡关系、手腕的影子，全对不上。
+       现在四张完整帧，每张都是同一个人同一个身子，只有手腕角度不同 ——
+       seq 是播放顺序（上偏左 → 左 → 下 → 右下 → 下 → 左），一个来回就是转了一圈。
+       idle 指向第一帧：待机时他就这么拿着剪刀站着，不用空手底图。 */
+    a7: {
+      base: '/assets/chef/a7-', v: 2, trick: true,
+      idle: 'spin-1',
+      seq: ['spin-1', 'spin-2', 'spin-3', 'spin-4', 'spin-3', 'spin-2'],
+      pose: { idle: 'spin-1', think: 'spin-1', talk: 'spin-1', greet: 'spin-2', notice: 'spin-2', danger: 'spin-1' }
+    }
   };
   var ART_DEFAULT = { base: '/assets/chef/', v: 3 };
   function artOf() { return ART[S.art] || ART_DEFAULT; }
@@ -315,76 +319,57 @@
     if (chefEl && chefEl.getAttribute('src') !== url) chefEl.setAttribute('src', url);
   }
 
-  /* 阿七这一套有「空手底图 + 独立剪刀层」，所以「拿在手里」这个常态
-     本身就是两层叠出来的。人物图在这个状态下**永不更换** ——
-     所有小动作只改剪刀层的 transform，动作之间没有任何换图、没有重新解码。
-     上一版「卡卡的」根子就在这：抛完把 src 从 empty 换回 stand，
-     两张不同的文件，浏览器要重新解码重绘，中间必然掉一帧。 */
+  /* 换姿势：就是把 src 换掉。所有帧都是同一个画布（460×577），
+     人物在同一位置、脚踩在同一条线上，所以换帧只有动作，没有位移。 */
   function setFrame(s) {
     if (!chefEl) return;
     var a = ART[S.art];
-    var held = !!(a && a.trick && scEl && sciEl);
     var f = FRAME_OF[s] || 'stand';
-
-    if (held && f === 'stand') {
-      setSrc(frameUrl('empty'));
-      sciEl.setAttribute('data-art', S.art);
-      /* 和人物同一帧设 data-st —— 同一起播点，呼吸/说话才对得上，
-         否则手抬了 2px、剪刀还在原地，一眼假。 */
-      sciEl.setAttribute('data-st', s);
-      if (scEl.getAttribute('src') !== frameUrl('scissor')) scEl.setAttribute('src', frameUrl('scissor'));
-      sciEl.classList.add('on');
-      return;
-    }
-
-    /* 招手 / 指锅 / 报警那些图里自带剪刀，剪刀层必须收 —— 否则重影 */
-    if (sciEl) sciEl.classList.remove('on');
-    endAct();
+    /* 阿七整套帧都是「拿着剪刀站着」，没有招手/指锅/举双手那几张 ——
+       混用旧图会出现两套画风（旧图还带个「七」字标），换姿势的瞬间特别明显。
+       所以他的姿势全从这四帧里挑：说话=站着那帧，提醒=剪刀横过来那帧。 */
+    if (a && a.pose) f = a.pose[s] || a.idle || f;
+    else if (f === 'stand' && a && a.idle) f = a.idle;
+    endAct();                                       /* 说话、指锅优先，动作立刻让位 */
     setSrc(frameUrl(f));
   }
 
-  var ACT_MS = { spin: 1450, toss: 1800, flip: 950, flick: 560 };
-  /* 权重：转剪刀是招牌，出现得勤一点；flick 是碎动作，只用来「别死机」 */
-  var ACT_POOL = ['spin', 'toss', 'spin', 'flip', 'flick'];
+  var FRAME_MS = 85;     /* 单帧时长：再慢就是一张张翻页，再快人眼只剩糊 */
+  var LOOP = 2;          /* 一个来回播两遍，约 1 秒。一遍太短，像眨了下眼 */
 
   function actReady() {
     var a = ART[S.art];
-    return !!(a && a.trick && chefEl && scEl && sciEl && S.open);
+    return !!(a && a.trick && a.seq && chefEl && S.open);
   }
 
-  function pickAct() {
-    var n = ACT_POOL[Math.floor(Math.random() * ACT_POOL.length)];
-    if (n === S.lastAct) n = ACT_POOL[(ACT_POOL.indexOf(n) + 1) % ACT_POOL.length];
-    S.lastAct = n;
-    return n;
-  }
-
-  /* 演一个动作。只加一个 class，剩下的交给关键帧 ——
-     每个动作的最后一帧都回到 rotate 的 360 整数倍、translate 0，
-     所以摘掉 class 时和起始帧像素级相同，接回静止看不出来。 */
-  function playAct(name) {
+  /* 演一次甩剪刀：按 seq 一帧一帧换 src。
+     不做任何 transform —— 剪刀已经画在帧里了，转的是帧，不是图层。 */
+  function playAct() {
     if (!actReady()) return false;
-    if (sciEl && !sciEl.classList.contains('on')) return false;  /* 正在用别的姿势图，别演 */
+    var a = ART[S.art];
     if (S.acting) endAct();
-    name = name || pickAct();
-    S.acting = name;
-    if (scEl) {
-      scEl.classList.remove('t-spin', 't-toss', 't-flip', 't-flick');
-      void scEl.offsetWidth;          /* 强制重排，同名动作才会从头播 */
-      scEl.classList.add('t-' + name);
+    S.acting = 'spin';
+    var n = 0, total = a.seq.length * LOOP;
+    function tick() {
+      if (!S.acting) return;
+      setSrc(frameUrl(a.seq[n % a.seq.length]));
+      n++;
+      if (n >= total) {
+        /* 收尾：多停半帧再回站姿，直接跳回去会像被剪断 */
+        S.actT = setTimeout(function () {
+          if (S.acting) { endAct(); setSrc(frameUrl(a.idle || 'stand')); }
+        }, FRAME_MS);
+        return;
+      }
+      S.actT = setTimeout(tick, FRAME_MS);
     }
-    S.actT = setTimeout(endAct, ACT_MS[name] + 90);
+    tick();
     return true;
   }
 
   function endAct() {
     if (S.actT) { clearTimeout(S.actT); S.actT = 0; }
-    if (!S.acting) return;
     S.acting = '';
-    if (scEl) {
-      scEl.classList.remove('t-spin', 't-toss', 't-flip', 't-flick');
-      void scEl.offsetWidth;
-    }
   }
 
   /* 顺手排下一次。间隔 6~10 秒 —— 太密像抽风，太疏又回到「演完就死机」。
@@ -400,13 +385,21 @@
     }, delay == null ? (5800 + Math.random() * 4200) : delay);
   }
 
-  /* 换姿势前先解码，否则第一次切过去会闪一下白 */
+  /* 换姿势前先解码，否则第一次切过去会闪一下白。
+     动作帧必须全预热：逐帧播放时任何一帧没解码，那一帧就会白一下 ——
+     用户看到的「卡」就是这么来的，不是网慢。 */
   function warmFrames() {
     var list = ['stand', 'wave', 'point', 'alarm'];
-    if (ART[S.art] && ART[S.art].trick) list = list.concat(['empty', 'scissor']);
+    var a = ART[S.art];
+    if (a && a.trick) {
+      if (a.idle) list.push(a.idle);
+      (a.seq || []).forEach(function (f) { list.push(f); });
+    }
     list.forEach(function (f) {
+      if (!f) return;
       var im = new Image();
       im.src = frameUrl(f);
+      if (im.decode) { try { im.decode().catch(function () {}); } catch (e) {} }
     });
   }
 
