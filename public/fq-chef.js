@@ -124,7 +124,7 @@
             '<button class="fqc-ic" data-fqc="off" title="不让它看">' + iconOff() + '</button>' +
           '</div>' +
         '</div>' +
-        '<img class="fqc-chef" src="' + frameUrl(S.art === 'a7' ? 'spin-1' : 'stand') + '" alt="">' +
+        '<img class="fqc-chef" src="' + frameUrl('stand') + '" alt="">' +
         '<div class="fqc-bub" id="fqc-bub"></div>' +
         /* 延迟挂在窗口下沿：灶台边判断「是网慢还是镜头看不清」全靠这个数，
            但它不是给用户读的诗，所以只占一行 11px，不给它抢画面。 */
@@ -295,17 +295,20 @@
   /* v 是图片自己的指纹：换了图必须 +1，否则老用户拿到的是缓存里那张。
      （assetVersion 只给 JS/CSS 算，管不到图片。） */
   var ART = {
-    /* 阿七这一套是**逐帧动画**，不是「一张图 + 转剪刀层」。
-       上一版把剪刀抠出来单独转，怎么调都像一张贴纸在飘：
-       刀柄的透视、手指的遮挡关系、手腕的影子，全对不上。
-       现在四张完整帧，每张都是同一个人同一个身子，只有手腕角度不同 ——
-       seq 是播放顺序（上偏左 → 左 → 下 → 右下 → 下 → 左），一个来回就是转了一圈。
-       idle 指向第一帧：待机时他就这么拿着剪刀站着，不用空手底图。 */
+    /* 阿七**只用一张图**。
+       前后试过三版，都失败了，记在这里免得再走：
+         2.52 拆件（空手底图 + 剪刀层，转剪刀）—— 像贴纸在飘，刀柄透视、手指遮挡全不对；
+         2.54 逐帧（AI 生成四个手腕角度，换 src）—— 四张之间人物大小、手位置、
+              刀刃开合都在变，117px 下就是「手里的灰块忽大忽小忽左忽右」；
+         2.55 同一套帧四种播法 —— 只是把抽搐切得更碎，治不了根。
+       根因：**在 117px 的显示高度下，剪刀只有十来个像素，刀刃角度不可读。**
+       靠换图做「转」注定看不出转，只能看出闪。
+       现在的做法：一张图 + CSS transform 让整条手臂绕肩小幅转动（见 style.css）。
+       pose 全指向同一帧，因为这一套只有这一帧是「柄环握在手里、刀刃朝上」的。 */
     a7: {
-      base: '/assets/chef/a7-', v: 2, trick: true,
-      idle: 'spin-1',
-      seq: ['spin-1', 'spin-2', 'spin-3', 'spin-4', 'spin-3', 'spin-2'],
-      pose: { idle: 'spin-1', think: 'spin-1', talk: 'spin-1', greet: 'spin-2', notice: 'spin-2', danger: 'spin-1' }
+      base: '/assets/chef/a7-', v: 3, trick: true,
+      idle: 'stand',
+      pose: { idle: 'stand', think: 'stand', talk: 'stand', greet: 'stand', notice: 'stand', danger: 'stand' }
     }
   };
   var ART_DEFAULT = { base: '/assets/chef/', v: 3 };
@@ -325,9 +328,9 @@
     if (!chefEl) return;
     var a = ART[S.art];
     var f = FRAME_OF[s] || 'stand';
-    /* 阿七整套帧都是「拿着剪刀站着」，没有招手/指锅/举双手那几张 ——
+    /* 阿七只有一张图（拿着剪刀站着），没有招手/指锅/举双手那几张 ——
        混用旧图会出现两套画风（旧图还带个「七」字标），换姿势的瞬间特别明显。
-       所以他的姿势全从这四帧里挑：说话=站着那帧，提醒=剪刀横过来那帧。 */
+       所以他的所有姿势都指向同一帧，靠 CSS 的肢体动作区分「在说话」和「在玩剪刀」。 */
     if (a && a.pose) f = a.pose[s] || a.idle || f;
     else if (f === 'stand' && a && a.idle) f = a.idle;
     endAct();                                       /* 说话、指锅优先，动作立刻让位 */
@@ -339,25 +342,25 @@
      但这三件足够分出四种气质 —— 快甩、连转、慢慢打量、手腕一抖。
      不额外生成图片：一个动作一组新图，四个动作就是十六张，而且模型每次都会
      把人物重画一遍，比例和脚的位置必然漂，帧之间反而更不连贯。 */
+  /* 动作 = 给元素加一个 class，剩下的交给 CSS 关键帧。
+     **不再换图** —— 理由见 style.css 里 fqc-a7-twirl 上面那段注释：
+     117px 下剪刀是一团灰白，换图只会变成「灰块在抽」。
+     这里只负责「什么时候演、演哪个、演完收势」。 */
   var ACTS = [
-    /* 招牌：甩一个来回，边转边回到原角度。权重最高，最常出现 */
-    { id: 'spin', w: 4, loop: 2, ms: 85,
-      frames: ['spin-1', 'spin-2', 'spin-3', 'spin-4', 'spin-3', 'spin-2'] },
-    /* 连转两圈，中间不回位。快、利，像在赶时间 */
-    { id: 'double', w: 2, loop: 2, ms: 52,
-      frames: ['spin-1', 'spin-2', 'spin-3', 'spin-4'] },
-    /* 慢慢转半圈再停住 —— 不是玩，是在打量手里这把刀 */
-    { id: 'slow', w: 2, loop: 1, ms: 170,
-      frames: ['spin-1', 'spin-2', 'spin-3', 'spin-4'] },
-    /* 只在两个角度之间抖，幅度最小，用来在两次大动作之间「活着」 */
-    { id: 'flick', w: 2, loop: 3, ms: 46,
-      frames: ['spin-1', 'spin-2'] }
+    /* 招牌：手臂抬起来甩一个来回。权重最高，最常出现 */
+    { id: 'twirl', w: 4, cls: 'a7-twirl', ms: 1100 },
+    /* 连甩两下，幅度小、更快 */
+    { id: 'twirl2', w: 2, cls: 'a7-twirl2', ms: 780 },
+    /* 慢慢抬起来看一眼再放下 —— 像在打量这把刀 */
+    { id: 'lift', w: 2, cls: 'a7-lift', ms: 1600 },
+    /* 抖一下手腕，幅度最小，只用来在两次大动作之间「活着」 */
+    { id: 'flick', w: 2, cls: 'a7-flick', ms: 520 }
   ];
   var ACT_TOTAL = ACTS.reduce(function (s, a) { return s + a.w; }, 0);
 
   function actReady() {
     var a = ART[S.art];
-    return !!(a && a.trick && a.seq && chefEl && S.open);
+    return !!(a && a.trick && chefEl && S.open);
   }
 
   /* 按权重抽，但不连着两次抽到同一个 —— 纯随机会出现「连甩三次」，
@@ -373,44 +376,36 @@
     return pool[pool.length - 1] || ACTS[0];
   }
 
-  /* 演一个动作：按 frames 一帧一帧换 src，节奏由 ms 定。
-     不做任何 transform —— 剪刀已经画在帧里了，转的是帧，不是图层。 */
+  function clearCls() {
+    if (!chefEl) return;
+    chefEl.classList.remove('a7-twirl', 'a7-twirl2', 'a7-lift', 'a7-flick');
+  }
+
+  /* 演一个动作。只加一个 class，CSS 里跑关键帧 ——
+     全程一张图，没有任何 src 变更，所以不可能出现「换图闪一下」。
+     每个动作的末帧都回到 rotate 0 / translate 0，摘 class 时像素级归位。 */
   function playAct(name) {
     if (!actReady()) return false;
-    var a = ART[S.art];
     var act = null;
     for (var i = 0; i < ACTS.length; i++) if (ACTS[i].id === name) act = ACTS[i];
     if (!act) act = pickAct();
     if (S.acting) endAct();
 
-    var seq = [];
-    for (var k = 0; k < act.loop; k++) seq = seq.concat(act.frames);
-
     S.acting = act.id;
     S.lastAct = act.id;
-    var n = 0;
-    function tick() {
-      if (!S.acting) return;
-      setSrc(frameUrl(seq[n % seq.length]));
-      n++;
-      if (n >= seq.length) {
-        /* 收尾：多停一帧再回站姿，直接跳回去会像被剪断 */
-        S.actT = setTimeout(function () {
-          if (S.acting) { endAct(); setSrc(frameUrl(a.idle || 'stand')); }
-        }, act.ms);
-        return;
-      }
-      S.actT = setTimeout(tick, act.ms);
+    if (chefEl) {
+      clearCls();
+      void chefEl.offsetWidth;      /* 强制重排，同名动作才会从头播 */
+      chefEl.classList.add(act.cls);
     }
-    tick();
+    S.actT = setTimeout(endAct, act.ms + 40);
     return true;
   }
-
-  /* 帧名直接就是文件名。 */
 
   function endAct() {
     if (S.actT) { clearTimeout(S.actT); S.actT = 0; }
     S.acting = '';
+    clearCls();
   }
 
   /* 顺手排下一次。间隔 6~10 秒 —— 太密像抽风，太疏又回到「演完就死机」。
@@ -427,15 +422,11 @@
   }
 
   /* 换姿势前先解码，否则第一次切过去会闪一下白。
-     动作帧必须全预热：逐帧播放时任何一帧没解码，那一帧就会白一下 ——
-     用户看到的「卡」就是这么来的，不是网慢。 */
+     阿七只用一张图，但也照样预热 —— 第一帧白一下同样像「坏了」。 */
   function warmFrames() {
     var list = ['stand', 'wave', 'point', 'alarm'];
     var a = ART[S.art];
-    if (a && a.trick) {
-      if (a.idle) list.push(a.idle);
-      (a.seq || []).forEach(function (f) { list.push(f); });
-    }
+    if (a && a.trick && a.idle) list.push(a.idle);
     list.forEach(function (f) {
       if (!f) return;
       var im = new Image();

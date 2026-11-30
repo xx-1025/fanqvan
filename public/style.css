@@ -1082,7 +1082,76 @@ img { display: block; }
 /* 招手：整张图轻轻左右摆，手已经在图里举着，摆起来才像在挥 */
 .fqc-chef[data-st="greet"] { animation: fqc-greet 1.05s ease-in-out infinite; }
 /* 指锅：小幅度前倾下压，像「你来看这儿」 */
-.fqc-chef[data-st="notice"] { animation: fqc-point 1.6s ease-in-out infinite; }
+.fqc-chef[data-st="notice"] { animation: fqc-point 1.6s ease-in-out infinite; }
+
+/* ---- 阿七的手腕动作 ----
+   为什么不再换图（2.54/2.55 那两版逐帧）：在 117px 的显示高度下，
+   剪刀只是手边一团灰白，刀刃角度和柄环关系根本看不清；
+   而四张 AI 图之间人物大小、手的位置、刀刃开合都在变，
+   逐帧播出来就是「手里的灰块忽大忽小忽左忽右」—— 用户说的「卡 bug 一样」。
+   帧数再多也只是把抽搐切得更碎。
+
+   现在的做法：**只用一张图**（刀刃朝上、张开、柄环握在手里那帧），
+   让整条手臂绕**肩**做小幅转动。这是真实的手腕动作：
+   支点在肩，剪刀在末端画出弧线，角度变化肉眼可见，而且没有任何换图。
+   同时叠一点手腕的自转，模拟「甩」的惯性。 */
+.fqc-chef[data-art="a7"] {
+  /* 支点 = 肘（46.1%, 58.6%）。为什么不是肩、也不是手腕：
+     绕肩转，脚会跟着离地（整个人在摇，不像手腕动）；
+     绕手腕转，画面里只有剪刀在飘、手臂纹丝不动，一眼假。
+     绕肘，前臂和手一起摆、上臂和脚不动 —— 这才是人甩手腕的样子。 */
+  transform-origin: 46.1% 58.6%;
+}
+/* 甩剪刀：手臂抬起 → 向右甩 → 回落，一个来回 1.1s。
+   角度只给 ±7°：超过 10° 就变成「整个人在摇」，不像手腕动。 */
+@keyframes fqc-a7-twirl {
+  0%   { transform: rotate(0deg) translate(0, 0); }
+  22%  { transform: rotate(-9deg) translate(-1px, -1px); }
+  46%  { transform: rotate(11deg) translate(1px, -1px); }
+  70%  { transform: rotate(-5deg) translate(-1px, 0); }
+  100% { transform: rotate(0deg) translate(0, 0); }
+}
+.fqc-chef[data-art="a7"].a7-twirl {
+  animation: fqc-a7-twirl 1.1s cubic-bezier(.4, .1, .45, 1) both;
+}
+/* 连甩两下：幅度更小、更快，用来换口味 */
+@keyframes fqc-a7-twirl2 {
+  0%   { transform: rotate(0deg); }
+  14%  { transform: rotate(-7deg); }
+  30%  { transform: rotate(9deg); }
+  46%  { transform: rotate(-6deg); }
+  62%  { transform: rotate(7deg); }
+  80%  { transform: rotate(-2.5deg); }
+  100% { transform: rotate(0deg); }
+}
+.fqc-chef[data-art="a7"].a7-twirl2 {
+  animation: fqc-a7-twirl2 .78s cubic-bezier(.4, .1, .45, 1) both;
+}
+/* 慢慢抬起来看一眼，再放下 —— 幅度最大，最像「在打量这把刀」 */
+@keyframes fqc-a7-lift {
+  0%   { transform: rotate(0deg) translateY(0); }
+  38%  { transform: rotate(-13deg) translateY(-2px); }
+  55%  { transform: rotate(-14deg) translateY(-2px); }
+  100% { transform: rotate(0deg) translateY(0); }
+}
+.fqc-chef[data-art="a7"].a7-lift {
+  animation: fqc-a7-lift 1.6s cubic-bezier(.3, .05, .3, 1) both;
+}
+/* 抖一下手腕：幅度最小，只在两次大动作之间「活着」 */
+@keyframes fqc-a7-flick {
+  0%   { transform: rotate(0deg); }
+  25%  { transform: rotate(6deg); }
+  50%  { transform: rotate(-4deg); }
+  75%  { transform: rotate(2deg); }
+  100% { transform: rotate(0deg); }
+}
+.fqc-chef[data-art="a7"].a7-flick {
+  animation: fqc-a7-flick .52s cubic-bezier(.4, .1, .45, 1) both;
+}
+/* 关掉动态的人：动作压成 0.01s，等于不演 */
+@media (prefers-reduced-motion: reduce) {
+  .fqc-chef[data-art="a7"][class*="a7-"] { animation-duration: .01s; }
+}
 
 #fq-chef.mute .fqc-chef { opacity: .58; filter: grayscale(.4) drop-shadow(0 3px 6px rgba(0, 0, 0, .3)); }
 
