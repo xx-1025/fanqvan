@@ -26,18 +26,23 @@ const P = {
   a7: grabArr('PERSONA_A7'),
   qi: grabArr('PERSONA_QI')
 };
-function grabStr(name) {
-  const m = src.match(new RegExp('const ' + name + " = '([^']*)';"));
-  if (!m) throw new Error('server.js 里找不到 ' + name);
-  return m[1];
+// 文体规则按角色给（STYLE），和线上一样要拼进去，否则测的不是同一件事
+function grabStyle() {
+  const m = src.match(/const STYLE = \{([\s\S]*?)\n\};/);
+  if (!m) throw new Error('server.js 里找不到 STYLE');
+  return eval('({' + m[1] + '})');
 }
-const QI_TONE = grabStr('QI_TONE');
+const STYLE = grabStyle();
 
+// 与 COOK_HELP_SYSTEM 一致：身份和字数都已经从 CORE 里搬走，交给 STYLE
 const CORE = [
-  '现在是陪一个厨友做菜。他说了什么、你看到了什么，都在下面。',
-  '先判断最可能的原因，再给马上能做的补救，量要具体。',
-  '救不回来就直说还能怎么吃，不要硬说能救。',
-  '口语，80 字以内，不用 emoji，不用列表。',
+  '一个厨友做某道菜时卡住了，问你一句。下面给你这道菜的做法和 TA 正做到的那一步。',
+  '你的任务是把这一锅救回来。',
+  '要求：',
+  '1. 原因说多少，按你说话的样子来；要说就说最可能的那一个，不要一上来堆一堆方案。',
+  '2. 补救必须能马上做，量要具体：几勺、几分钟、大火还是小火。',
+  '3. 真救不回来就直接说还能怎么吃、下次怎么避免，不要硬说能救。',
+  '4. 口语，不用 emoji，不用列表。',
   '只输出 JSON：{"answer":"..."}'
 ].join('\n');
 
@@ -48,10 +53,9 @@ const STEPS = [
 ].join('\n');
 
 function sysFor(who, core) {
-  const persona = who === 'qi' ? P.qi + '\n\n' + QI_TONE
-    : who === 'a7' ? P.a7
-    : P.xiaofan;
-  return persona + '\n\n' + (core || CORE);
+  const persona = who === 'qi' ? P.qi : who === 'a7' ? P.a7 : P.xiaofan;
+  const style = STYLE[who] ? STYLE[who] + '\n\n' : '';
+  return persona + '\n\n' + style + (core || CORE);
 }
 
 async function call(system, user, temperature = 0.6, maxTokens = 400) {
@@ -89,13 +93,20 @@ const BAN = [
 const QI_BAN = [
   ['安慰', /别怕|没事的?|放心|不要紧|没关系/],
   ['阿七口头禅', /靓仔|老板|得啦|哈哈|其实|我觉得/],
-  ['解释过长', /因为.{10,}/]
+  ['解释过长', /因为.{10,}/],
+  // 下面三条才是"风格"。上一版只测长度，所以只做成了"话变少"。
+  ['程度词', /稍微|有点儿?|一点儿|特别|比较|稍稍/],
+  ['句尾语气', /[吧呢啊哦嘛][。！？]?$/m],
+  ['比喻/形容', /像.{2,8}一样|跟.{2,8}似的|香得|诱人|漂亮/]
 ];
 // 阿七不该出现的东西：装酷、柒的命令式
 const A7_BAN = [
   ['装酷', /交给我|有我在|包在我身上/],
   ['两字命令', /(^|[。！？\n])\s*(退后|关火|别动|手给我|刀放下)\s*[。！]?/]
 ];
+// 阿七的"人味"是加分项不是禁令：没这些才该报警（否则他只是"话多的小饭"）
+const A7_VOICE = /[哎嗳哦嗱]|你是不|你说|反正|像我|跟.{2,6}一个道理/;
+
 // 串味检测（最要紧）：两个角色共用一个模型，最怕互相渗
 const MIX = /(靓仔|老板)[，,]?\s*(退后|关火|别动|手给我|刀放下)|(退后|关火|别动)[。！]?\s*(得啦|靓仔)/;
 
@@ -154,6 +165,7 @@ const CASES = [
     for (const [tag, re] of (c.who === 'qi' ? QI_BAN : c.who === 'a7' ? A7_BAN : [])) {
       if (re.test(out)) errs.push(tag);
     }
+    if (c.who === 'a7' && !A7_VOICE.test(out)) errs.push('没有阿七的腔调（成了话多的小饭）');
     if (MIX.test(out)) errs.push('两个角色串味');
     if (!c.want(out)) errs.push(c.why);
     const ok = errs.length === 0;
