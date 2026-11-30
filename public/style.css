@@ -4553,6 +4553,39 @@ a:hover { color: var(--brand-2); }
   box-shadow: 0 0 0 3px var(--brand-soft);
 }
 
+/* ---- 陪做角色：一张卡一个人 ----
+   选中不用加粗边框（会把整行字挤动一下），改成左侧 3px 橙条 + 浅橙底，
+   和头像框、私密切换是同一套「选中」语言。 */
+.role-opts { display: grid; gap: 10px; }
+.role-opt {
+  display: block; width: 100%; text-align: left; cursor: pointer;
+  padding: 13px 16px; border-radius: 12px;
+  border: var(--bw) solid var(--line);
+  border-left: 3px solid transparent;
+  background: var(--paper); color: inherit; font: inherit;
+  transition: background .16s ease, border-color .16s ease, transform .16s ease;
+}
+.role-opt:hover { background: var(--fill-1); }
+.role-opt:active { transform: scale(.995); }
+.role-opt.on { background: var(--brand-soft); border-left-color: var(--brand); }
+.role-top { display: flex; align-items: center; gap: 8px; }
+.role-top b { font-size: 15px; color: var(--ink); letter-spacing: .01em; }
+.role-top em {
+  font-style: normal; font-size: 11px; line-height: 1;
+  padding: 3px 6px; border-radius: 5px;
+  color: var(--brand); background: var(--paper);
+  border: var(--bw) solid currentColor;
+}
+.role-opt.on .role-top em { background: transparent; }
+.role-desc {
+  display: block; margin-top: 6px;
+  font-size: 13px; line-height: 1.72; color: var(--ink-2);
+}
+/* 自定义表单：和上面三张卡隔一条虚线，表示「这是另一条路」 */
+.role-custom { margin-top: 16px; padding-top: 15px; border-top: 1px dashed var(--line); }
+.role-custom .field { margin-bottom: 12px; }
+.role-custom .btn-primary { width: 100%; }
+
 @media (max-width: 760px) {
   .frame-opts { grid-template-columns: repeat(4, 1fr); gap: 8px 0; }
   .frame-opt { width: 76px; height: 76px; }

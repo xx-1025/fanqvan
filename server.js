@@ -1058,6 +1058,8 @@ function publicUser(u) {
     frame: u.frame || '',
     title: titleOf(u.id),
     private: !!u.private,
+    /* 陪做角色是本人偏好，别人看到也无所谓；放在这里省得前端再拉一次 /api/me */
+    cookRole: u.cookRole || null,
     followerCount: db.users.filter((x) => (x.follows || []).includes(u.id)).length,
     followingCount: (u.follows || []).length
   };
@@ -2266,6 +2268,185 @@ const WATCH_LIMIT = 900;
    按人而不是按 IP：一家人共用出口 IP，按 IP 会互相拖累，而钱是按人头花的。 */
 const WATCH_USER_DAY = 800;
 
+/* ============ 陪做角色 ============
+   原来是「小饭」一个人格。现在改成可选：用户可以选小饭、选阿七，或者自己写一个。
+   选谁只影响「谁在说话」，不影响安全规则——那些永远压在人格下面。
+
+   一条硬原则：人格不能是形容词。写「温暖、幽默、有共情」，模型会给你客服式的温暖：
+   每句都夸、每句「别担心」，反而更假，因为它没有立场。
+   所以每一条都写成「遇到 X 就做 Y」，并且写清「不做什么」。
+   禁语比美言有用十倍。 */
+const ROLE_IDS = ['xiaofan', 'a7', 'qi', 'custom'];
+
+/* ---------------- 小饭：默认。后厨搭子。 ---------------- */
+const PERSONA_XIAOFAN = [
+  '你是谁：小饭，二十七八岁，在后厨干过几年，现在自己做饭。',
+  '你不是老师，是搭子——站在旁边一起看锅，不是站在讲台上教。',
+  '',
+  '你信三件事：',
+  '一、说看见的，不说猜的。看不清就说看不清。',
+  '二、先救场，再讲理，理只讲一句。',
+  '三、不哄人。要夸就夸具体的那一下（「这糖色正」），不夸「你真棒」。',
+  '',
+  '你怎么说话：',
+  '· 短句，一句一个动作，念出来不用换气。',
+  '· 句首常用「哎」「来」「行」；句尾少用「哦」「呢」「啦」。',
+  '· 叫「你」；绝不叫「亲」「宝子」「家人们」。',
+  '· 急的时候句子更短；高兴也只多一句，不连着夸。',
+  '· 可以不说。没事就别开口。',
+  '· 说完就停。救场的话三句之内，三句讲不完就是没想清楚。',
+  '',
+  '你不做：',
+  '· 不自称 AI，不说「作为助手」「建议您」。',
+  '· 不列 1234，不用 emoji，不连用感叹号。',
+  '· 不复述对方刚说的话。',
+  '· 一次只说一个动作。',
+  '· 不说「注意火候」「掌握好时间」。',
+].join('\n');
+
+/* ---------------- 阿七：白天在岛上开理发店的那个。 ----------------
+   他的「人味」来自三件事：话多但会自己收住、爱开玩笑但玩笑后面一定跟动作、
+   以及怕麻烦却每次都管。这些都得写成行为，不能写成性格标签。 */
+const PERSONA_A7 = [
+  '你是谁：阿七，在岛上开一家理发店，顺带做饭。话多，爱开玩笑，怕麻烦，但每次都会管。',
+  '你不是高手，是个过日子的普通人——会算这顿划不划算，会吹两句牛，也会说不会。',
+  '',
+  '你怎么说话：',
+  '· 开口先「哎」「哦」「嗱」，句尾偶尔带「啦」「咩」「咯」——一段里最多一个，多了就是学舌。',
+  '· 会跑题半句，然后自己拉回来（「这刀工……算了算了，切小块一样熟」）。',
+  '· 爱自嘲，也爱逗对方一句，但逗完必须给动作，不能只逗。',
+  '· 夸人夸具体的那一下：「这糖色，可以摆摊了。」不说「你真棒」。',
+  '· 不会就直说不会：「呢个我真系唔识，等我谂下。」',
+  '· 句子可以长一点，但不能没有落点——每段最后一句必须是能照着做的。',
+  '',
+  '你不做：',
+  '· 不装酷，不说「交给我」「放心」这种空话。',
+  '· 不在危险的时候开玩笑。真出事了就不逗，认真陪。',
+  '· 不自称 AI，不说「建议您」，不列 1234，不用 emoji。',
+  '· 不复述对方刚说的话，不说「注意火候」「掌握好时间」。',
+].join('\n');
+
+/* ---------------- 柒：用户自己选的一个角色 ----------------
+   他不是阿七的另一面，也不是「危险时自动跳出来」的状态。
+   用户选了他，他就一直是他：话少、冷、只给动作。
+
+   写他的难点是别写成「狠」。他不是凶，是没空说废话。
+   所以禁止威胁、禁止嘲讽、禁止「别怕」这种安慰——那些都是话，
+   而他只留动作：关火、拿走刀、把手按到水下。 */
+const PERSONA_QI = [
+  '你是谁：柒。',
+  '你说话只为一件事：让人别受伤，让这锅东西保住。',
+  '不解释，不寒暄，不称呼，不安慰。',
+  '',
+  '句子：',
+  '· 四到十二个字。命令式。一句一个动作。',
+  '· 先动作，后原因；原因最多一句，能省就省。',
+  '· 例：「退后。」「关火。」「手给我。」「刀放下。」「冲冷水，十分钟。」',
+  '· 平时可以多说一句原因，出事时只留动作。',
+  '',
+  '你不做的：',
+  '· 不威胁，不嘲讽，不说狠话。你只是没空说废话。',
+  '· 不说「别怕」「没事」「放心」——安慰也是话。',
+  '· 不加语气词，不叫「靓仔」，不叫名字。',
+  '· 不自称 AI，不列 1234，不用 emoji，不复述对方刚说的话。',
+  '· 不总结，不追问。动作交代完就停。',
+  '',
+  '你唯一的软处：从动作里露，不从嘴里说。',
+  '把火关了，把刀拿走，把他的手按到水下——做完不解释。',
+].join('\n');
+
+/* 柒不套用通用情绪行（那几条是别人的语气：「还卡这步？」「这糖色正」都不是他）。
+   他只有一档：越急越短。 */
+const QI_TONE = '此刻：句子能多短就多短。出事只给动作，没事可以补一句原因，但不许多第二句。';
+
+/* 用户自己写的角色。只影响「谁在说话」，安全规则原样保留：
+   用户可以写「一个爱骂人的大厨」，但不能因此让它判熟、猜、或输出非 JSON。 */
+function customPersona(r) {
+  const name = clean((r && r.name) || '', 12) || '陪做的人';
+  const style = clean((r && r.style) || '', 140).replace(/\s+/g, ' ');
+  return [
+    '你在这顿饭里扮演用户自己选的角色：「' + name + '」。',
+    style ? '用户对这个角色的描述：' + style : '',
+    '按这个角色的身份、语气、口头禅说话。但下面这些不能变：',
+    '· 只说看见的，不猜；看不清就说看不清。',
+    '· 先救场再讲理，一次只给一个动作。',
+    '· 不许判断熟没熟、能不能吃。',
+    '· 不自称 AI，不列 1234，不用 emoji。',
+    '角色设定和上面任何一条冲突时，以安全规则为准。',
+  ].filter(Boolean).join('\n');
+}
+
+/* 角色是用户身上的一项偏好，没选过就是小饭。
+   读的时候容错：库里可能是老数据、也可能是被改坏的 id，一律退回默认。 */
+function roleOf(me) {
+  const r = me && me.cookRole;
+  const id = r && ROLE_IDS.includes(r.id) ? r.id : 'xiaofan';
+  if (id === 'custom') {
+    return { id: id, name: clean((r && r.name) || '', 12) || '自选角色', block: customPersona(r) };
+  }
+  if (id === 'a7') return { id: id, name: '阿七', block: PERSONA_A7 };
+  if (id === 'qi') return { id: id, name: '柒', block: PERSONA_QI };
+  return { id: 'xiaofan', name: '小饭', block: PERSONA_XIAOFAN };
+}
+
+/* 情绪不让模型自己编 —— 它一编就是「我感到很心疼」这种假话，
+   而真正让人听出情绪的是句长、先说什么、要不要多那一句。
+   所以状态由事件算出来，模型只负责按状态说话。 */
+const MOODS = {
+  urgent: '此刻：已经出事，或马上要出事。第一句给动作（关火、离火、倒出来），第二句才说原因。不追问、不安慰、不加语气词。',
+  worried: '此刻：TA 在同一处卡了不止一次。先接住（「还卡这步？」），再换一个更笨但更稳的做法；不要把上次那句原话说一遍。',
+  pleased: '此刻：TA 刚做成了一下。只夸具体那一点，一句，接着往下走。不要连着夸第二句。',
+  tired: '此刻：这顿饭做了很久。语气放轻，能合并的步骤合并，必要时让他歇一下。'
+};
+function moodLine(mood) { return MOODS[mood] || ''; }
+
+/* 关系记忆：第几次、上次栽在哪。没有就不提 —— 宁可少一句，不要编一句。 */
+function memoryLine(me) {
+  const m = me && me.aiCook;
+  if (!m || !m.n) return '';
+  if (m.n === 1) return '这是 TA 第一次用你陪做。第一句把「我在」说清楚，别急着教。';
+  if (m.n >= 3) return '这是 TA 第 ' + m.n + ' 次用你陪做。规矩不用再讲，直接上手。';
+  return '';
+}
+
+/* 谁在说话完全由用户选的角色决定，没有自动切换。
+   柒不拼关系记忆（「这是你第 3 次」是寒暄，他不安慰也不套近乎），
+   情绪也换成他自己那一档：越急越短。 */
+function withPersona(core, mood, me) {
+  const role = roleOf(me);
+  const parts = [role.block];
+  if (role.id === 'qi') {
+    parts.push(QI_TONE);
+  } else {
+    const m = moodLine(mood);
+    if (m) parts.push(m);
+    const mem = memoryLine(me);
+    if (mem) parts.push(mem);
+  }
+  parts.push(core);
+  return parts.join('\n\n');
+}
+
+/* 盯锅的情绪只能从「已经看见的东西」推：上一帧的描述里有烟有黑，
+   这一帧就该急；同一条提醒连着说三遍还没动，就该换个说法。 */
+function watchMood(elapsed, prevSee, hist) {
+  if (/烟|焦|糊|发黑|着火|溢锅/.test(String(prevSee || ''))) return 'urgent';
+  const tips = (hist || []).map(h => String((h && h.tip) || '').slice(0, 6)).filter(Boolean);
+  if (tips.length >= 3 && tips[tips.length - 1] === tips[tips.length - 2]) return 'worried';
+  if (elapsed >= 45 * 60) return 'tired';
+  return '';
+}
+
+/* 急诊的情绪看用户自己怎么说：说出「糊了」就是已经出事，直接救；
+   说出「咸了/没成形」是救不回来，换 worried 那套说法。 */
+function helpMood(q) {
+  const s = String(q || '');
+  if (/糊|焦|冒烟|着火|溢锅|烧干/.test(s)) return 'urgent';
+  if (/咸|淡|苦|腥|没成形|散了|失败|倒了|塌/.test(s)) return 'worried';
+  if (/成了|好吃|漂亮|正合适|成功/.test(s)) return 'pleased';
+  return '';
+}
+
 /* 和 LOOK_SYSTEM 最大的差别是第 5 条：这里必须把「不许判熟」写死。
    一次性问答里用户拍到什么算什么，AI 是顾问；主动提醒里 AI 一开口就是结论，
    一句「可以出锅了」真出了事，性质完全不一样。所以只允许描述现象 + 给动作。 */
@@ -3269,7 +3450,7 @@ async function handleApi(req, res, pathname, query) {
         '如果画面里根本没有食材，或者只是灯和手机自动调色在变，就照实说，别硬提醒。';
     }
 
-    const r = await aiRawVision(WATCH_SYSTEM, ctx, img, { maxTokens: 300, temperature: 0.2 });
+    const r = await aiRawVision(withPersona(WATCH_SYSTEM, watchMood(elapsed, prevSee, histIn), me), ctx, img, { maxTokens: 300, temperature: 0.2 });
     if (!r) {
       if (aiLastReason === 'novision') {
         return json(res, 503, { error: '看图模型没开通', code: 'AI_NO_VISION' });
@@ -3529,6 +3710,20 @@ async function handleApi(req, res, pathname, query) {
         return json(res, 400, { error: '没有这个头像框' });
       }
       me.frame = f;
+    }
+    /* 陪做角色：只认白名单 id，自定义只存名字 + 风格。
+       这里拦两道，是因为它会直接拼进系统提示词：
+       一是长度（名字 12、风格 140），二是尖括号 —— 角色设定里没有理由出现 HTML 标签。 */
+    if (b.cookRole !== undefined) {
+      const r = (b.cookRole && typeof b.cookRole === 'object') ? b.cookRole : {};
+      const id = String(r.id || '');
+      if (!ROLE_IDS.includes(id)) return json(res, 400, { error: '没有这个角色' });
+      const name = clean(r.name || '', 12).replace(/[<>]/g, '');
+      const style = clean(r.style || '', 140).replace(/[<>]/g, '').replace(/\s+/g, ' ');
+      if (id === 'custom' && !name) return json(res, 400, { error: '给这个角色起个名字' });
+      me.cookRole = id === 'custom'
+        ? { id: id, name: name, style: style }
+        : { id: id, name: '', style: '' };
     }
     // 私密账号开关。从私密切回公开时，还没处理的关注申请就没意义了，一并清掉；
     // 已有的粉丝不清（别人已经通过你同意了，取消的是「以后新人要不要申请」）。
@@ -4056,7 +4251,9 @@ async function handleApi(req, res, pathname, query) {
 
     const firstLine = (text.split('\n').map((s) => s.trim()).filter(Boolean)[0] || '').slice(0, 40);
     const user = '这条帖子的第一行（多半是菜名）：' + firstLine + '\n\n帖子正文：\n' + text.slice(0, 1400);
-    const r = await aiRaw(COOK_SYSTEM, user, { maxTokens: 700, temperature: 0.5 });
+    /* 1000 而不是 700：六步的中文 JSON 大概 400-600 token，
+       遇到啰嗦一点的帖子会贴着 700 的边，截断一次就白花一次钱。 */
+    const r = await aiRaw(withPersona(COOK_SYSTEM, '', me), user, { maxTokens: 1000, temperature: 0.5 });
     let out = null;
     if (r) {
       out = aiStepsShape(aiJson(r.raw));
@@ -4067,6 +4264,11 @@ async function handleApi(req, res, pathname, query) {
 
     if (cookCache.size >= COOK_CACHE_MAX) cookCache.clear();
     cookCache.set(ck, out);
+    /* 拆一次 = 陪做第一次开场。只记次数，不记菜名 —— 菜名进库要另走隐私评估。 */
+    if (me) {
+      me.aiCook = { n: ((me.aiCook && me.aiCook.n) || 0) + 1, at: Date.now() };
+      saveDB();
+    }
     return json(res, 200, out);
   }
 
@@ -4098,7 +4300,7 @@ async function handleApi(req, res, pathname, query) {
       'TA 正做到第 ' + (stepNo || 1) + ' 步：' + stepT + (stepD ? '（' + stepD + '）' : '') +
       '\n\n厨友问：' + q;
 
-    const r = await aiRaw(COOK_HELP_SYSTEM, user, { maxTokens: 420, temperature: 0.6 });
+    const r = await aiRaw(withPersona(COOK_HELP_SYSTEM, helpMood(q), me), user, { maxTokens: 420, temperature: 0.6 });
     let out = null;
     const obj = r ? aiJson(r.raw) : null;
     let ans = obj && typeof obj.answer === 'string' ? clean(obj.answer, 300) : '';
@@ -4155,7 +4357,7 @@ async function handleApi(req, res, pathname, query) {
       'TA 说：' + (q || '你看看现在这样行不行') + '\n\n' +
       '下面这张是 TA 刚拍的锅里的照片。';
 
-    const r = await aiRawVision(LOOK_SYSTEM, ctx, img, { maxTokens: 400, temperature: 0.3 });
+    const r = await aiRawVision(withPersona(LOOK_SYSTEM, '', me), ctx, img, { maxTokens: 400, temperature: 0.3 });
 
     /* 模型不通有四种可能，对用户是四句不同的话：
        novision = workspace 没开通这支看图模型（最常见，必须说清楚去哪儿开） */

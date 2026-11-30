@@ -11,6 +11,7 @@ data/
 public/uploads/
 
 # ---- 工具与本地缓存 ----
+*.genie
 .workbuddy/
 tmp/
 node_modules/
@@ -23,3 +24,6 @@ public/download/*.apk
 
 # ---- 用户放的设计素材原图（已处理成 public/frames，原图不入库也不部署）----
 touxiangkuang/
+
+# ---- 路演汇报稿：单文件 base64，已由平台托管，桌面另有原件 ----
+report-site/

@@ -2511,7 +2511,7 @@ function cookCtaHtml(p) {
       '<div class="cook-cta-ico">' + icon('chef') + '</div>' +
       '<div class="cook-cta-main">' +
         '<b>照着做一遍</b>' +
-        '<span>小饭把这条帖子拆成几步，一步一屏，灶台边不用划来划去</span>' +
+        '<span>' + chefName() + '把这条帖子拆成几步，一步一屏，灶台边不用划来划去</span>' +
       '</div>' +
       '<button class="btn-primary cook-cta-btn" data-action="cook-open" data-id="' + p.id + '">开始做</button>' +
     '</div>';
@@ -2547,7 +2547,7 @@ function cookHtml() {
       /* 小饭：另一个功能，不是一个更聪明的朗读键。
          开着的时候按钮变实心，用户一眼知道摄像头在跑。 */
       '<button class="cook-chef-btn' + (c.chefOn ? ' on' : '') + '" data-action="cook-chef"' +
-        ' title="' + (c.chefOn ? '小饭正在看，点一下关掉' : '让小饭看着锅做') + '">' +
+        ' title="' + (c.chefOn ? chefName() + '正在看，点一下关掉' : '让' + chefName() + '看着锅做') + '">' +
         icon('chef') + '</button>' +
     '</div>' +
     '<div class="cook-prog"><i style="width:' +
@@ -2557,14 +2557,14 @@ function cookHtml() {
   if (c.loading) {
     stage = '<div class="cook-stage"><div class="cook-inner cook-center">' +
         '<div class="cook-ld">' + icon('spark') + '</div>' +
-        '<h2>小饭在拆步骤…</h2>' +
+        '<h2>' + chefName() + '在拆步骤…</h2>' +
         '<p>第一次要十几秒，拆完就存在这条帖子上，以后谁打开都是秒开。</p>' +
       '</div></div>';
   } else if (c.err) {
     // 维护中别说「没拆出来」——那听起来像是这条帖子的问题，其实是服务不可用
     const down = /维护|额度/.test(c.err);
     stage = '<div class="cook-stage"><div class="cook-inner cook-center">' +
-        '<h2>' + (down ? '小饭这会儿不在' : '没拆出来') + '</h2>' +
+        '<h2>' + (down ? chefName() + '这会儿不在' : '没拆出来') + '</h2>' +
         '<p>' + esc(c.err) + '</p>' +
         '<button class="cook-btn main" data-action="cook-open" data-id="' + c.postId + '">再试一次</button>' +
       '</div></div>';
@@ -2591,7 +2591,7 @@ function cookHtml() {
       : '';
     const ans = c.answer
       ? '<div class="cook-ans">' +
-          '<div class="cook-ans-head">' + icon('spark') + '<b>小饭说</b></div>' +
+          '<div class="cook-ans-head">' + icon('spark') + '<b>' + chefName() + '说</b></div>' +
           '<p>' + esc(c.answer) + '</p>' +
           '<div class="cook-ans-note">是厨友经验，不是标准教程；按你家锅的火力微调。生食、半熟禽肉这类，别以它说的为准。</div>' +
         '</div>'
@@ -2615,7 +2615,7 @@ function cookHtml() {
        说的人在灶台前手忙脚乱，往往说不清；拍一张它自己看更省事。 */
     const lookAns = c.lookAnswer
       ? '<div class="cook-ans">' +
-          '<div class="cook-ans-head">' + icon('spark') + '<b>小饭看了照片</b></div>' +
+          '<div class="cook-ans-head">' + icon('spark') + '<b>' + chefName() + '看了照片</b></div>' +
           (c.lookSee ? '<div class="cook-see">' + esc(c.lookSee) + '</div>' : '') +
           '<p>' + esc(c.lookAnswer) + '</p>' +
           '<div class="cook-ans-note">它只看得见照片里的东西。熟没熟、能不能吃，还得你自己看一眼——筷子戳一下、拿刀切开确认中心。这只是参考，不能当食品安全依据。</div>' +
@@ -2633,7 +2633,7 @@ function cookHtml() {
               '</div>'
             : '<button class="cook-shot-add" data-action="cook-look-pick">' +
                 icon('image') + '<span>拍一张 / 从相册选</span></button>') +
-          (c.looking ? '<div class="cook-look-tip">小饭在看照片…</div>' : '') +
+          (c.looking ? '<div class="cook-look-tip">' + chefName() + '在看照片…</div>' : '') +
           (c.lookErr ? '<div class="cook-err">' + esc(c.lookErr) + '</div>' : '') +
         '</div>'
       : '<button class="cook-help-btn" data-action="cook-look-open">' + icon('image') + '拍给我看</button>';
@@ -2666,7 +2666,7 @@ function cookHtml() {
         '<div class="cook-chef-in">' +
           '<div class="cook-chef-ico">' + icon('chef') + '</div>' +
           '<div class="cook-chef-txt">' +
-            '<b>要不要让小饭盯着锅？</b>' +
+            '<b>要不要让' + chefName() + '盯着锅？</b>' +
             '<span>开了它用摄像头看着锅里，该翻面、该关火会说一句。<b>只说不听</b>，不开麦克风。</span>' +
           '</div>' +
           '<div class="cook-chef-btns">' +
@@ -2838,7 +2838,7 @@ async function openCook(postId) {
     state.cook.approx = !!d.approx;
     if (!state.cook.steps.length) state.cook.err = '这条帖子写得比较简略，拆不出步骤';
   } catch (e) {
-    state.cook.err = e.message || '小饭这会儿不在，等会儿再试';
+    state.cook.err = e.message || chefName() + '这会儿不在，等会儿再试';
     aiMarkDown(e);
   }
   state.cook.loading = false;
@@ -2906,6 +2906,17 @@ function cookSpeak() {
   } catch (e) { toast('朗读没启动起来', 'err'); }
 }
 
+/* 陪做角色：只影响「谁在说话」。安全规则在服务端，用户改不到。
+   阿七和柒是两个独立角色，选谁就是谁——没有「危险时自动变另一个人」这回事。 */
+function chefRole() {
+  const r = state.me && state.me.cookRole;
+  if (r && r.id === 'custom' && r.name) return { id: 'custom', name: r.name };
+  if (r && r.id === 'a7') return { id: 'a7', name: '阿七' };
+  if (r && r.id === 'qi') return { id: 'qi', name: '柒' };
+  return { id: 'xiaofan', name: '小饭' };
+}
+function chefName() { return chefRole().name; }
+
 /* ---------------- 小饭 · 陪着做（可选功能） ----------------
    和「照着做一遍」是并列的两件事：步骤、计时、食谱归 cook 层，
    看和说归 fq-chef.js（它在 body 下另起一层，不受 paintCook 重绘影响）。
@@ -2924,13 +2935,13 @@ function cookChefPaint(on) {
   const b = document.querySelector('.cook-chef-btn');
   if (!b) return;
   b.classList.toggle('on', c.chefOn);
-  b.title = c.chefOn ? '小饭正在看，点一下关掉' : '让小饭看着锅做';
+  b.title = c.chefOn ? chefName() + '正在看，点一下关掉' : '让' + chefName() + '看着锅做';
 }
 
 async function cookChefToggle() {
   const c = state.cook;
   if (c.chefOn) { cookChefClose(false); return; }
-  if (!window.FQChef) { toast('这个版本还没有小饭，刷新一下再试', 'err'); return; }
+  if (!window.FQChef) { toast('这个版本还没有' + chefName() + '，刷新一下再试', 'err'); return; }
   c.chefAsked = true;
   try {
     await window.FQChef.open({ dish: c.dish || '', step: cookStepPayload() });
@@ -2953,7 +2964,7 @@ function cookChefClose(silent) {
   cookChefPaint(false);
   if (!silent && state.cook.open) {
     paintCook();
-    toast('小饭不看了，步骤照旧。', 'ok');
+    toast(chefName() + '不看了，步骤照旧。', 'ok');
   }
 }
 
@@ -3091,7 +3102,7 @@ async function cookAsk(question) {
     c.answer = d.answer || '';
     c.answerProvider = d.provider || '';
     c.draftQ = '';
-    if (!c.answer) c.askErr = '小饭没接上话，再问一次试试';
+    if (!c.answer) c.askErr = chefName() + '没接上话，再问一次试试';
   } catch (e) {
     c.askErr = e.message || '这会儿问不上，先按现在的火候来';
     aiMarkDown(e);
@@ -3195,7 +3206,7 @@ async function cookLookGo() {
     });
     c.lookSee = d.see || '';
     c.lookAnswer = d.answer || '';
-    if (!c.lookAnswer) c.lookErr = '小饭没看清，换个角度再拍一张';
+    if (!c.lookAnswer) c.lookErr = chefName() + '没看清，换个角度再拍一张';
   } catch (e) {
     c.lookErr = e.message || '这会儿看不上，先按现在的火候来';
     aiMarkDown(e);
@@ -3927,6 +3938,7 @@ const EDIT_ITEMS = {
   frame:    ['头像框', 'star', '给头像加个框'],
   profile:  ['昵称和简介', 'pencil', '别人看到的样子'],
   cover:    ['主页封面', 'image', '主页最上面那张图'],
+  cookrole: ['陪做角色', 'spark', '谁在灶台边陪你做'],
   privacy:  ['隐私', 'users', '私密账号与关注申请'],
   password: ['修改密码', 'lock', '换一个登录口令'],
   feedback: ['问题反馈', 'alert', '用不了 / 有建议，跟管理员说'],
@@ -3963,6 +3975,10 @@ function viewEditMenu() {
       editMenuRow('frame', state.editFrame ? '已选' : '不戴') +
       editMenuRow('profile', esc(me.nickname)) +
       editMenuRow('cover', coverSrc() ? '已设置' : '默认插画') +
+    '</div>' +
+    '<div class="card edit-card edit-menu">' +
+      '<h3>' + icon('spark') + '陪做</h3>' +
+      editMenuRow('cookrole', chefName()) +
     '</div>' +
     '<div class="card edit-card edit-menu">' +
       '<h3>' + icon('lock') + '账号</h3>' +
@@ -4020,6 +4036,47 @@ function frameCardHtml() {
           '" data-action="pick-frame" data-frame="' + k + '" aria-label="换这款头像框">' +
           avatarHtml({ id: me.id, nickname: me.nickname, avatar: state.editAvatar, frame: k }, 40) +
           '</button>').join('') +
+    '</div>' +
+  '</div>';
+}
+
+/* 陪做角色选择。点一下立即存，不再点「保存」——
+   选角色是个一秒钟的动作，多一步确认反而像表单。
+   只有「自定义」要填字，才需要一次保存。 */
+function cookRoleCardHtml() {
+  const cur = chefRole();
+  const r = (state.me && state.me.cookRole) || {};
+  const saved = r.id === 'custom';
+  const cards = [
+    ['xiaofan', '小饭', '默认',
+      '后厨干过几年，现在是你的搭子。话不多，不哄人，救场时先给动作。'],
+    ['a7', '阿七', '话多',
+      '岛上开理发店，顺带做饭。话多、爱开玩笑、会自嘲，逗完你一定会给个能照着做的动作。'],
+    ['qi', '柒', '话极少',
+      '只给动作，不给理由。「关火。」「退后。」「手给我。」不解释，不寒暄，也不安慰你。'],
+    ['custom', '自己写一个', '自定义',
+      '起个名字，写一句他是谁、怎么说话。安全规则不会跟着改。']
+  ];
+  return '<div class="card edit-card">' +
+    '<p class="edit-hint">选谁在灶台边陪你做。只改说话的方式，不改「看不清就说看不清」这些规矩。</p>' +
+    '<div class="role-opts">' +
+      cards.map(function (c) {
+        return '<button class="role-opt' + (cur.id === c[0] ? ' on' : '') + '"' +
+          ' data-action="pick-role" data-role="' + c[0] + '">' +
+          '<span class="role-top"><b>' + c[1] + '</b><em>' + c[2] + '</em></span>' +
+          '<span class="role-desc">' + c[3] + '</span>' +
+        '</button>';
+      }).join('') +
+    '</div>' +
+    '<div class="role-custom"' + (saved ? '' : ' hidden') + ' id="role-custom">' +
+      '<div class="field"><label>叫他什么</label>' +
+        '<input id="role-name" maxlength="12" placeholder="例：巷口老陈" value="' +
+          esc(saved ? (r.name || '') : '') + '"></div>' +
+      '<div class="field"><label>他是谁、怎么说话</label>' +
+        '<textarea id="role-style" maxlength="140" placeholder="例：巷口面馆的老板，五十多岁，说话慢，' +
+          '爱说「急什么，火还没到」，看不得人糟蹋食材。">' +
+          esc(saved ? (r.style || '') : '') + '</textarea></div>' +
+      '<button class="btn-primary" data-action="save-role-custom">保存这个角色</button>' +
     '</div>' +
   '</div>';
 }
@@ -4192,6 +4249,7 @@ function viewEdit() {
   else if (sub === 'frame') body = frameCardHtml();
   else if (sub === 'profile') body = profileCardHtml();
   else if (sub === 'cover') body = coverCardHtml();
+  else if (sub === 'cookrole') body = cookRoleCardHtml();
   else if (sub === 'privacy') body = privacyCardHtml();
   else if (sub === 'password') body = passwordCardHtml();
   else if (sub === 'feedback') body = feedbackCardHtml();
@@ -5489,6 +5547,30 @@ function paintFrameUi() {
   if (nm) nm.textContent = frameLabel(f);
 }
 
+/* 换角色只重画「谁被选中」和自定义框，不整页 render：
+   整页换 innerHTML 会把刚填的名字清掉，也是老问题「点一下闪一下」的来源。 */
+function paintRoleUi() {
+  const cur = chefRole();
+  document.querySelectorAll('.role-opt').forEach(function (b) {
+    b.classList.toggle('on', b.getAttribute('data-role') === cur.id);
+  });
+  const box = document.getElementById('role-custom');
+  if (box) box.hidden = cur.id !== 'custom';
+}
+
+async function saveCookRole(role) {
+  try {
+    const d = await api('/api/me', { method: 'PATCH', body: { cookRole: role } });
+    if (d && d.user) state.me = d.user;
+    paintRoleUi();
+    toast('以后就让' + chefName() + '陪你做', 'ok', 'check');
+    return true;
+  } catch (e) {
+    toast(e.message, 'err');
+    return false;
+  }
+}
+
 async function saveFrame(frame) {
   try {
     const d = await api('/api/me', { method: 'PATCH', body: { frame } });
@@ -6103,6 +6185,32 @@ document.addEventListener('click', (e) => {
       state.editAvatar = el.getAttribute('data-av');
       paintAvatarUi();     // 局部刷新：整页 render 会把用户填了一半的昵称/简介清掉
       saveAvatar(state.editAvatar);
+      break;
+    }
+    case 'pick-role': {
+      const id = el.getAttribute('data-role');
+      if (id === 'custom') {
+        /* 先展开表单，不落库：没名字存不进去，落库会被后端 400 挡回来，
+           用户看到的就是「点了没反应还弹个错」。 */
+        document.querySelectorAll('.role-opt').forEach(function (b) {
+          b.classList.toggle('on', b.getAttribute('data-role') === 'custom');
+        });
+        const box = document.getElementById('role-custom');
+        if (box) box.hidden = false;
+        const inp = document.getElementById('role-name');
+        if (inp) { inp.focus(); inp.select(); }
+        break;
+      }
+      if (id === chefRole().id) break;
+      saveCookRole({ id: id });
+      break;
+    }
+    case 'save-role-custom': {
+      const nameEl = document.getElementById('role-name');
+      const styleEl = document.getElementById('role-style');
+      const name = nameEl ? nameEl.value.trim() : '';
+      if (!name) { toast('先给这个角色起个名字', 'err'); if (nameEl) nameEl.focus(); break; }
+      saveCookRole({ id: 'custom', name: name, style: styleEl ? styleEl.value.trim() : '' });
       break;
     }
     case 'pick-frame': {
