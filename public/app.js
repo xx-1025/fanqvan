@@ -2899,23 +2899,56 @@ function cookSpeak() {
   }
   try {
     window.speechSynthesis.cancel();
+    const v = chefVoice();
     const u = new SpeechSynthesisUtterance(s.t + '。' + (s.d || ''));
     u.lang = 'zh-CN';
-    u.rate = 0.95;
+    u.rate = v.rate;
+    u.pitch = v.pitch;
     window.speechSynthesis.speak(u);
   } catch (e) { toast('朗读没启动起来', 'err'); }
 }
 
 /* 陪做角色：只影响「谁在说话」。安全规则在服务端，用户改不到。
-   阿七和柒是两个独立角色，选谁就是谁——没有「危险时自动变另一个人」这回事。 */
+   每个角色是独立的一个人，选谁就是谁——没有「危险时自动变另一个人」这回事。
+
+   音色也跟角色走（像导航语音包）：语速、音高各调一档。
+   同一个 zh-CN 声音，柒把音高压到 0.62、语速 0.82，出来的就是另一个人在说话；
+   阿May 抬到 1.28，是另一个。这是浏览器 TTS 能给的全部差异，够用。 */
+const CHEF_VOICE = {
+  xiaofan: { rate: 0.95, pitch: 0.95 },
+  a7: { rate: 1.12, pitch: 1.12 },
+  qi: { rate: 0.82, pitch: 0.62 },
+  may: { rate: 1.0, pitch: 1.28 },
+  k: { rate: 1.16, pitch: 0.8 },
+  custom: { rate: 1.0, pitch: 1.0 }
+};
+
+/* 开场白是写死的台词，不调模型：这是这个人开口的第一句，必须一问就准，
+   而且不该消耗一次请求。像导航语音包那句话，听一遍就知道是谁。 */
+const CHEF_HELLO = {
+  xiaofan: function (d) { return d ? d + '是吧，我看着火，有事我出声。' : '我看着火，有事我出声。'; },
+  a7: function (d) { return d ? '哎，' + d + '啊？行，火我帮你看着，你忙你的。' : '哎，火我看着，你忙你的。'; },
+  qi: function (d) { return d ? '做' + d + '。我看着。' : '做吧。我看着。'; },
+  may: function (d) { return d ? d + '啊？够唔够料啊。我看着啦，有事先讲。' : '我看着啦，唔好急。'; },
+  k: function (d) { return d ? '做' + d + '。火我盯着，你稳住。' : '火我盯着，你稳住。'; },
+  custom: function (d) { return d ? d + '是吧，我看着火。' : '我看着火。'; }
+};
+
 function chefRole() {
   const r = state.me && state.me.cookRole;
   if (r && r.id === 'custom' && r.name) return { id: 'custom', name: r.name };
   if (r && r.id === 'a7') return { id: 'a7', name: '阿七' };
   if (r && r.id === 'qi') return { id: 'qi', name: '柒' };
+  if (r && r.id === 'may') return { id: 'may', name: '阿May' };
+  if (r && r.id === 'k') return { id: 'k', name: '老K' };
   return { id: 'xiaofan', name: '小饭' };
 }
 function chefName() { return chefRole().name; }
+function chefVoice() { return CHEF_VOICE[chefRole().id] || CHEF_VOICE.custom; }
+function chefHello(dish) {
+  const f = CHEF_HELLO[chefRole().id] || CHEF_HELLO.custom;
+  return f(dish);
+}
 
 /* ---------------- 小饭 · 陪着做（可选功能） ----------------
    和「照着做一遍」是并列的两件事：步骤、计时、食谱归 cook 层，
@@ -2944,7 +2977,12 @@ async function cookChefToggle() {
   if (!window.FQChef) { toast('这个版本还没有' + chefName() + '，刷新一下再试', 'err'); return; }
   c.chefAsked = true;
   try {
-    await window.FQChef.open({ dish: c.dish || '', step: cookStepPayload() });
+    await window.FQChef.open({
+      dish: c.dish || '',
+      step: cookStepPayload(),
+      voice: chefVoice(),
+      hello: chefHello
+    });
     /* 摄像头授权弹窗可能停很久。等回来时用户可能已经把做饭模式关了 ——
        那就别再留一个没人管的预览窗在后台耗电。 */
     if (!state.cook.open) { window.FQChef.close(); return; }
@@ -4042,23 +4080,31 @@ function frameCardHtml() {
 
 /* 陪做角色选择。点一下立即存，不再点「保存」——
    选角色是个一秒钟的动作，多一步确认反而像表单。
-   只有「自定义」要填字，才需要一次保存。 */
+   只有「自定义」要填字，才需要一次保存。
+
+   每个角色都来自**另一个行当**，用自己的标准看你做饭。
+   不是「同一个厨子换语气」，那样只会得到四个话一样多的人。 */
 function cookRoleCardHtml() {
   const cur = chefRole();
   const r = (state.me && state.me.cookRole) || {};
   const saved = r.id === 'custom';
   const cards = [
     ['xiaofan', '小饭', '默认',
-      '后厨干过几年，现在是你的搭子。话不多，不哄人，救场时先给动作。'],
-    ['a7', '阿七', '话多',
-      '岛上开理发店，顺带做饭。话多、爱开玩笑、会自嘲，逗完你一定会给个能照着做的动作。'],
-    ['qi', '柒', '话极少',
-      '只给动作，不给理由。「关火。」「退后。」坏了就说坏了，不陪你抢救。'],
+      '后厨干过几年。爱报数（三成油温、再两分钟），不哄人，救场先给动作。'],
+    ['a7', '阿七', '理发师',
+      '岛上开理发店。看什么都是手感，什么都能拿剪头发打比方，逗完你一定给个动作。'],
+    ['qi', '柒', '刺客',
+      '不管你做什么菜，管你这个人行不行。「像你这样的人，不适合拿刀。」'],
+    ['may', '阿May', '广州阿姨',
+      '什么都归到上火、湿热、够不够补。管得宽，把你当自家小孩。'],
+    ['k', '老K', '健身教练',
+      '先看蛋白，再看油，最后才看味道。省下的不是油，是明天的体重。'],
     ['custom', '自己写一个', '自定义',
       '起个名字，写一句他是谁、怎么说话。安全规则不会跟着改。']
   ];
   return '<div class="card edit-card">' +
-    '<p class="edit-hint">选谁在灶台边陪你做。只改说话的方式，不改「看不清就说看不清」这些规矩。</p>' +
+    '<p class="edit-hint">选谁在灶台边陪你做。他们不是同一个厨子换四种语气，' +
+      '是四个不同行当的人，用各自的标准看你这一锅。只改说法，不改「看不清就说看不清」这些规矩。</p>' +
     '<div class="role-opts">' +
       cards.map(function (c) {
         return '<button class="role-opt' + (cur.id === c[0] ? ' on' : '') + '"' +

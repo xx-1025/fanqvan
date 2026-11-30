@@ -33,6 +33,11 @@
     open: false,
     dish: '',
     step: null,
+    /* 谁在说话：voice = {rate,pitch}，hello = 开场白函数。都由 app.js 按当前
+       陪做角色传进来。不在这里按名字判断角色 —— 自定义角色只存在于前端，
+       服务端不知道它叫什么，两边各写一份必然对不上。 */
+    voice: null,
+    hello: null,
     lastSee: '',
     sent: 0,
     inflight: 0,
@@ -442,7 +447,8 @@
       try {
         var u = new SpeechSynthesisUtterance(text);
         u.lang = 'zh-CN';
-        u.rate = 1.02;
+        u.rate = (S.voice && S.voice.rate) || 1.02;
+        u.pitch = (S.voice && S.voice.pitch) || 1;
         var guard = setTimeout(function () { done(my); }, 1200 + text.length * 320);
         function done(tok) {
           if (tok !== my) return;
@@ -767,6 +773,8 @@
     ensureDom();
     S.open = true;
     S.dish = String(opts.dish || '').slice(0, 40);
+    S.voice = opts.voice || null;
+    S.hello = typeof opts.hello === 'function' ? opts.hello : null;
     S.step = opts.step || null;
     S.lastSee = '';
     S.quietStreak = 0;
@@ -795,8 +803,9 @@
         /* 开场不用 notice（会震一下）—— 第一次见面就震，像被吓了一跳。
            但要多停一会儿：这是唯一一次证明「它真的会说话」的机会，
            3 秒就收，用户会以为它根本没出声。 */
-        say(S.dish ? (S.dish + '是吧，我看着火。有事我出声。')
-                   : '我看着火，有事我出声。', '', 6400);
+        say(S.hello ? S.hello(S.dish)
+                    : (S.dish ? (S.dish + '是吧，我看着火。有事我出声。')
+                              : '我看着火，有事我出声。'), '', 6400);
         /* 一边说一边抬手打招呼 —— 第一次见面，先让它「露个脸」。
            放在 say 之后：say 会把姿势设成站着说，这里再盖成招手。 */
         chefSet('greet', 2800);

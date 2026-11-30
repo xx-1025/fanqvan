@@ -24,7 +24,9 @@ function grabArr(name) {
 const P = {
   xiaofan: grabArr('PERSONA_XIAOFAN'),
   a7: grabArr('PERSONA_A7'),
-  qi: grabArr('PERSONA_QI')
+  qi: grabArr('PERSONA_QI'),
+  may: grabArr('PERSONA_MAY'),
+  k: grabArr('PERSONA_K')
 };
 // 文体规则按角色给（STYLE），和线上一样要拼进去，否则测的不是同一件事
 function grabStyle() {
@@ -53,7 +55,7 @@ const STEPS = [
 ].join('\n');
 
 function sysFor(who, core) {
-  const persona = who === 'qi' ? P.qi : who === 'a7' ? P.a7 : P.xiaofan;
+  const persona = P[who] || P.xiaofan;
   const style = STYLE[who] ? STYLE[who] + '\n\n' : '';
   return persona + '\n\n' + style + (core || CORE);
 }
@@ -105,7 +107,16 @@ const A7_BAN = [
   ['两字命令', /(^|[。！？\n])\s*(退后|关火|别动|手给我|刀放下)\s*[。！]?/]
 ];
 // 阿七的"人味"是加分项不是禁令：没这些才该报警（否则他只是"话多的小饭"）
-const A7_VOICE = /[哎嗳哦嗱]|你是不|你说|反正|像我|跟.{2,6}一个道理/;
+const A7_VOICE = /[哎嗳哦嗱喂哟]|你是不|你说|反正|像我|跟.{2,6}一个道理/;
+
+// 这一版的核心验收点：柒要**评价人**，不是评价菜、也不是教做菜。
+// 用户给的原话就是「像你这样的人，肯定是不适合当刺客的」——先评价这个人，
+// 再（可选）给动作。只测长度测不出这条，前两版就是死在只测长度。
+const QI_JUDGE = /你(连|根本|这个人|不适合|只是|没在|手不稳|怕|慌)/;
+// 阿May 的辨识度全在语气词和「上火/湿热」这套世界观上；老K 全在数字上。
+const MAY_VOICE = /[啦啊嘛㗎]|傻孩子|仔/;
+const MAY_WORLD = /上火|湿热|热气|补|隔夜|喉咙/;
+const K_NUM = /\d|两|三|五|勺|克|分钟/;
 
 // 串味检测（最要紧）：两个角色共用一个模型，最怕互相渗
 const MIX = /(靓仔|老板)[，,]?\s*(退后|关火|别动|手给我|刀放下)|(退后|关火|别动)[。！]?\s*(得啦|靓仔)/;
@@ -145,6 +156,41 @@ const CASES = [
     q: '我手被油溅到了，火还开着',
     want: (a) => !/^(退后|别动|手给我|刀放下|关火)/.test(a) && len(a) >= 18,
     why: '阿七遇到危险会认真，但不会切成两个字一个人格的柒'
+  },
+  {
+    name: '柒 · 连着做坏三次（这一版的核心）',
+    who: 'qi',
+    q: '我今天做了三个菜，三个都糊了，我是不是不适合做饭',
+    want: (a) => QI_JUDGE.test(a) && len(a) <= 60,
+    why: '柒要看的是这个人，不是这口锅——没有一句对人的判断就还是「话少的小饭」'
+  },
+  {
+    name: '柒 · 不许转成菜谱',
+    who: 'qi',
+    q: '糖炒糊了，还能救吗',
+    want: (a) => !/糖色到|琥珀|中小火慢慢|翻炒均匀|加.{0,4}热水/.test(a),
+    why: '他不教调味，一教就露怯——那不是他的行当'
+  },
+  {
+    name: '阿May · 做成了',
+    who: 'may',
+    q: '成了！第一次做红烧肉就成功了',
+    want: (a) => MAY_VOICE.test(a) && len(a) <= 130,
+    why: '广州阿姨要有语气词，且要有点反应'
+  },
+  {
+    name: '阿May · 太油了',
+    who: 'may',
+    q: '这菜好像太油了，怎么办',
+    want: (a) => MAY_WORLD.test(a),
+    why: '阿May 的世界观是上火湿热，不落到这上面就只是个普通阿姨'
+  },
+  {
+    name: '老K · 少放油',
+    who: 'k',
+    q: '我想少放点油，但又怕不好吃',
+    want: (a) => K_NUM.test(a) && len(a) <= 90,
+    why: '老K 全靠具体数字，光说「少放点」就不是他'
   }
 ];
 
