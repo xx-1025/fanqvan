@@ -334,38 +334,79 @@
     setSrc(frameUrl(f));
   }
 
-  var FRAME_MS = 85;     /* 单帧时长：再慢就是一张张翻页，再快人眼只剩糊 */
-  var LOOP = 2;          /* 一个来回播两遍，约 1 秒。一遍太短，像眨了下眼 */
+  /* 动作 = 同一套帧的不同播法。
+     四帧已经把「手腕角度」定死了，能变的只有三件事：**顺序、快慢、播几遍**。
+     但这三件足够分出四种气质 —— 快甩、连转、慢慢打量、手腕一抖。
+     不额外生成图片：一个动作一组新图，四个动作就是十六张，而且模型每次都会
+     把人物重画一遍，比例和脚的位置必然漂，帧之间反而更不连贯。 */
+  var ACTS = [
+    /* 招牌：甩一个来回，边转边回到原角度。权重最高，最常出现 */
+    { id: 'spin', w: 4, loop: 2, ms: 85,
+      frames: ['spin-1', 'spin-2', 'spin-3', 'spin-4', 'spin-3', 'spin-2'] },
+    /* 连转两圈，中间不回位。快、利，像在赶时间 */
+    { id: 'double', w: 2, loop: 2, ms: 52,
+      frames: ['spin-1', 'spin-2', 'spin-3', 'spin-4'] },
+    /* 慢慢转半圈再停住 —— 不是玩，是在打量手里这把刀 */
+    { id: 'slow', w: 2, loop: 1, ms: 170,
+      frames: ['spin-1', 'spin-2', 'spin-3', 'spin-4'] },
+    /* 只在两个角度之间抖，幅度最小，用来在两次大动作之间「活着」 */
+    { id: 'flick', w: 2, loop: 3, ms: 46,
+      frames: ['spin-1', 'spin-2'] }
+  ];
+  var ACT_TOTAL = ACTS.reduce(function (s, a) { return s + a.w; }, 0);
 
   function actReady() {
     var a = ART[S.art];
     return !!(a && a.trick && a.seq && chefEl && S.open);
   }
 
-  /* 演一次甩剪刀：按 seq 一帧一帧换 src。
+  /* 按权重抽，但不连着两次抽到同一个 —— 纯随机会出现「连甩三次」，
+     看着像卡住了。 */
+  function pickAct() {
+    var pool = ACTS.filter(function (a) { return a.id !== S.lastAct; });
+    var total = pool.reduce(function (s, a) { return s + a.w; }, 0) || ACT_TOTAL;
+    var r = Math.random() * total;
+    for (var i = 0; i < pool.length; i++) {
+      r -= pool[i].w;
+      if (r <= 0) return pool[i];
+    }
+    return pool[pool.length - 1] || ACTS[0];
+  }
+
+  /* 演一个动作：按 frames 一帧一帧换 src，节奏由 ms 定。
      不做任何 transform —— 剪刀已经画在帧里了，转的是帧，不是图层。 */
-  function playAct() {
+  function playAct(name) {
     if (!actReady()) return false;
     var a = ART[S.art];
+    var act = null;
+    for (var i = 0; i < ACTS.length; i++) if (ACTS[i].id === name) act = ACTS[i];
+    if (!act) act = pickAct();
     if (S.acting) endAct();
-    S.acting = 'spin';
-    var n = 0, total = a.seq.length * LOOP;
+
+    var seq = [];
+    for (var k = 0; k < act.loop; k++) seq = seq.concat(act.frames);
+
+    S.acting = act.id;
+    S.lastAct = act.id;
+    var n = 0;
     function tick() {
       if (!S.acting) return;
-      setSrc(frameUrl(a.seq[n % a.seq.length]));
+      setSrc(frameUrl(seq[n % seq.length]));
       n++;
-      if (n >= total) {
-        /* 收尾：多停半帧再回站姿，直接跳回去会像被剪断 */
+      if (n >= seq.length) {
+        /* 收尾：多停一帧再回站姿，直接跳回去会像被剪断 */
         S.actT = setTimeout(function () {
           if (S.acting) { endAct(); setSrc(frameUrl(a.idle || 'stand')); }
-        }, FRAME_MS);
+        }, act.ms);
         return;
       }
-      S.actT = setTimeout(tick, FRAME_MS);
+      S.actT = setTimeout(tick, act.ms);
     }
     tick();
     return true;
   }
+
+  /* 帧名直接就是文件名。 */
 
   function endAct() {
     if (S.actT) { clearTimeout(S.actT); S.actT = 0; }
