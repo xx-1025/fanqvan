@@ -49,6 +49,7 @@ const fsp = fs.promises;
     const cfg = JSON.parse(fs.readFileSync(f, 'utf8'));
     const map = {
       key: 'FQ_AI_KEY', base: 'FQ_AI_BASE', model: 'FQ_AI_MODEL',
+      stepsModel: 'FQ_AI_STEPS_MODEL',
       thinking: 'FQ_AI_THINKING', timeout: 'FQ_AI_TIMEOUT',
       allowLocal: 'FQ_AI_ALLOW_LOCAL',
       /* 看图用的是另一支模型：平时聊天/润色的 deepseek 不看图。
@@ -2780,6 +2781,14 @@ function aiBudgetOk() {
   return true;
 }
 
+/* 拆步骤专用模型（2026-12-02）：qwen4-max 拆结构化步骤更利索。
+   只影响 /api/ai/steps，润色/急诊/看锅仍走主模型，互不干扰。
+   没单独配就回退主模型，老部署不改配置也能跑。 */
+function aiStepsModel() {
+  return String(process.env.FQ_AI_STEPS_MODEL || '').trim() ||
+         String(process.env.FQ_AI_MODEL || '').trim() || 'deepseek-chat';
+}
+
 async function aiRaw(system, user, opts) {
   const o = opts || {};
   const maxTokens = o.maxTokens || 500;
@@ -2798,7 +2807,7 @@ async function aiRaw(system, user, opts) {
     aiLastReason = 'cloud';                 // 已判定云端不可用，别再让用户等 25 秒
   } else {
     const base = String(process.env.FQ_AI_BASE || 'https://api.deepseek.com/v1').replace(/\/+$/, '');
-    const model = process.env.FQ_AI_MODEL || 'deepseek-chat';
+    const model = o.model || process.env.FQ_AI_MODEL || 'deepseek-chat';
     const ctl = new AbortController();
     const timer = setTimeout(() => ctl.abort(), 25000);
     try {
@@ -4439,7 +4448,7 @@ async function handleApi(req, res, pathname, query) {
     const user = '这条帖子的第一行（多半是菜名）：' + firstLine + '\n\n帖子正文：\n' + text.slice(0, 1400);
     /* 1000 而不是 700：六步的中文 JSON 大概 400-600 token，
        遇到啰嗦一点的帖子会贴着 700 的边，截断一次就白花一次钱。 */
-    const r = await aiRaw(withPersona(COOK_SYSTEM, '', me, { structured: true }), user, { maxTokens: 1000, temperature: 0.5 });
+    const r = await aiRaw(withPersona(COOK_SYSTEM, '', me, { structured: true }), user, { maxTokens: 1000, temperature: 0.5, model: aiStepsModel() });
     let out = null;
     if (r) {
       out = aiStepsShape(aiJson(r.raw));

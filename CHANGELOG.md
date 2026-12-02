@@ -4,6 +4,23 @@
 
 ---
 
+## 2026-12-02（2.59.0：拆步骤单独用 qwen4-max）
+
+用户指定：「拆步骤模型用 qwen4-max」。其余三个场景（润色 / 急诊 / 看锅）继续走
+`qwen3.8-max-0902`，互不干扰。
+
+- **新增 `stepsModel` 配置**：`server.js` 的 `loadAiConfig()` 多映射一个
+  `FQ_AI_STEPS_MODEL`；`ai.config.json` 和 `.env` 同步填 `qwen4-max`
+  （线上只上传 json，本地 .env 优先级更高，两处都得改）。
+- **只给拆步骤传模型**：`aiRaw()` 的云端分支改成 `o.model || FQ_AI_MODEL`，
+  `/api/ai/steps` 调用点传 `model: aiStepsModel()`。没配就回退主模型，老部署照跑。
+- **换模型前的实测**：`qwen4-max` 默认开思考（8 token 全被 `reasoning_content`
+  吃掉），但项目对阿里云端点自动加 `enable_thinking:false`，实测认这个字段，
+  439 tokens / 6 步 / `finish=stop` / JSON 一次解析成功，火候和热水下锅等细节正确。
+- **端到端验证**：本地真实调 `/api/ai/steps` 得到 5 步、5.1 秒；再用 mock 网关
+  记录每个请求的实际 `model`，确认拆步骤=`qwen4-max`、润色=`qwen3.8-max-0902`，
+  主模型没被污染。
+
 ## 2026-12-02（2.58.0：阿七转剪刀改成两层叠加绕手指柄环转）
 
 用户看了 2.56 的绕肘动作，反馈「不会转剪刀、跟丢剪刀了」。
