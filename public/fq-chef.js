@@ -68,7 +68,7 @@
     tap: false         // 这一帧是不是用户亲手点的「立刻看」
   };
 
-  var el = null, win = null, video = null, chefEl = null, bubEl = null, stEl = null, seeEl = null;
+  var el = null, win = null, video = null, chefEl = null, bodyEl = null, scissorEl = null, bubEl = null, stEl = null, seeEl = null;
   var latEl = null;
   var stream = null, snapCv = null, miniCv = null;
   var cam = { w: 0, h: 0, facing: '', track: null };
@@ -124,7 +124,13 @@
             '<button class="fqc-ic" data-fqc="off" title="不让它看">' + iconOff() + '</button>' +
           '</div>' +
         '</div>' +
-        '<img class="fqc-chef" src="' + frameUrl('stand') + '" alt="">' +
+        /* 形象层：一张容器里叠两张同画布的图。普通角色只有 body 一张；
+           阿七多一张 scissor（只含剪刀），绕手指柄环转 —— 身体不动，剪刀动。
+           之前把剪刀画进身体图里再整张旋转，用户说「跟丢剪刀了」。 */
+        '<div class="fqc-chef">' +
+          '<img class="fqc-body" src="' + frameUrl('stand') + '" alt="">' +
+          '<img class="fqc-scissor" alt="">' +
+        '</div>' +
         '<div class="fqc-bub" id="fqc-bub"></div>' +
         /* 延迟挂在窗口下沿：灶台边判断「是网慢还是镜头看不清」全靠这个数，
            但它不是给用户读的诗，所以只占一行 11px，不给它抢画面。 */
@@ -135,14 +141,17 @@
     win = el.querySelector('.fqc-win');
     video = el.querySelector('.fqc-v');
     chefEl = el.querySelector('.fqc-chef');
+    bodyEl = el.querySelector('.fqc-body');
+    scissorEl = el.querySelector('.fqc-scissor');
     bubEl = el.querySelector('.fqc-bub');
     stEl = el.querySelector('.fqc-st');
     seeEl = el.querySelector('.fqc-see');
     latEl = el.querySelector('.fqc-lat');
 
     el.addEventListener('click', function (e) {
-      /* 点人像：换个动作再耍一次（只有配了剪刀层的角色会返回 true） */
-      if (e.target === chefEl && playAct()) { queueAct(); return; }
+      /* 点人像：换个动作再耍一次（只有配了剪刀层的角色会返回 true）。
+         现在人像是容器里两张图，点中的是内层 img，得按容器判。 */
+      if (chefEl && chefEl.contains(e.target) && playAct()) { queueAct(); return; }
       var b = e.target.closest ? e.target.closest('[data-fqc]') : null;
       if (!b) return;
       var act = b.getAttribute('data-fqc');
@@ -295,20 +304,24 @@
   /* v 是图片自己的指纹：换了图必须 +1，否则老用户拿到的是缓存里那张。
      （assetVersion 只给 JS/CSS 算，管不到图片。） */
   var ART = {
-    /* 阿七**只用一张图**。
-       前后试过三版，都失败了，记在这里免得再走：
-         2.52 拆件（空手底图 + 剪刀层，转剪刀）—— 像贴纸在飘，刀柄透视、手指遮挡全不对；
-         2.54 逐帧（AI 生成四个手腕角度，换 src）—— 四张之间人物大小、手位置、
-              刀刃开合都在变，117px 下就是「手里的灰块忽大忽小忽左忽右」；
-         2.55 同一套帧四种播法 —— 只是把抽搐切得更碎，治不了根。
-       根因：**在 117px 的显示高度下，剪刀只有十来个像素，刀刃角度不可读。**
-       靠换图做「转」注定看不出转，只能看出闪。
-       现在的做法：一张图 + CSS transform 让整条手臂绕肩小幅转动（见 style.css）。
-       pose 全指向同一帧，因为这一套只有这一帧是「柄环握在手里、刀刃朝上」的。 */
+    /* 阿七 = 两张**同画布(460×577)、脚底对齐**的图叠在一起：
+         body    = 原图挖掉剪刀像素（手、袖子、白背景都留着）
+         scissor = 只含剪刀的那一层（tools/a7_snip.py 抠的）
+       转的时候只旋转 scissor，支点在手指穿过的那个柄环圆心 (155,345)。
+       身体纹丝不动，刀刃和另一个环扫出弧线 —— 这才是「手指勾着转」。
+
+       前面三版为什么废，记着免得再走：
+         2.54 逐帧换图 —— 帧间人物大小、手位置都在漂，117px 下就是灰块乱抖；
+         2.55 同帧四种播法 —— 只是把抽搐切得更碎；
+         2.56 整张图绕肘转 —— 人晃、剪刀相对手不动，用户说「跟丢剪刀了」。
+       2.52 也试过拆件，但那时抠图掩膜用颜色泛洪把整个人物都卷进剪刀层了
+       （旋转时人跟着转）—— 这版修的是掩膜，不是换思路。 */
     a7: {
-      base: '/assets/chef/a7-', v: 3, trick: true,
-      idle: 'stand',
-      pose: { idle: 'stand', think: 'stand', talk: 'stand', greet: 'stand', notice: 'stand', danger: 'stand' }
+      base: '/assets/chef/a7-', v: 4, trick: true,
+      idle: 'body',
+      /* 剪刀层单独一张；setFrame 会把它叠在 body 上。 */
+      scissor: 'scissor',
+      pose: { idle: 'body', think: 'body', talk: 'body', greet: 'body', notice: 'body', danger: 'body' }
     }
   };
   var ART_DEFAULT = { base: '/assets/chef/', v: 3 };
@@ -319,7 +332,20 @@
   }
 
   function setSrc(url) {
-    if (chefEl && chefEl.getAttribute('src') !== url) chefEl.setAttribute('src', url);
+    if (bodyEl && bodyEl.getAttribute('src') !== url) bodyEl.setAttribute('src', url);
+  }
+
+  /* 剪刀层只在阿七身上出现。加 data-sc 让它可见，别的角色保持隐藏，
+     免得小饭/柒身上凭空多一把剪刀。 */
+  function setScissor(a) {
+    if (!chefEl || !scissorEl) return;
+    if (a && a.scissor) {
+      var url = frameUrl(a.scissor);
+      if (scissorEl.getAttribute('src') !== url) scissorEl.setAttribute('src', url);
+      chefEl.setAttribute('data-sc', '1');
+    } else {
+      chefEl.removeAttribute('data-sc');
+    }
   }
 
   /* 换姿势：就是把 src 换掉。所有帧都是同一个画布（460×577），
@@ -328,13 +354,13 @@
     if (!chefEl) return;
     var a = ART[S.art];
     var f = FRAME_OF[s] || 'stand';
-    /* 阿七只有一张图（拿着剪刀站着），没有招手/指锅/举双手那几张 ——
-       混用旧图会出现两套画风（旧图还带个「七」字标），换姿势的瞬间特别明显。
-       所以他的所有姿势都指向同一帧，靠 CSS 的肢体动作区分「在说话」和「在玩剪刀」。 */
+    /* 阿七没有招手/指锅那几张图，所有姿势都用同一张 body，
+       靠 CSS 的剪刀旋转区分「在说话」和「在玩剪刀」。 */
     if (a && a.pose) f = a.pose[s] || a.idle || f;
     else if (f === 'stand' && a && a.idle) f = a.idle;
     endAct();                                       /* 说话、指锅优先，动作立刻让位 */
     setSrc(frameUrl(f));
+    setScissor(a);
   }
 
   /* 动作 = 同一套帧的不同播法。
@@ -422,11 +448,14 @@
   }
 
   /* 换姿势前先解码，否则第一次切过去会闪一下白。
-     阿七只用一张图，但也照样预热 —— 第一帧白一下同样像「坏了」。 */
+     阿七两张图（body + scissor）都要预热 —— 第一帧白一下同样像「坏了」。 */
   function warmFrames() {
     var list = ['stand', 'wave', 'point', 'alarm'];
     var a = ART[S.art];
-    if (a && a.trick && a.idle) list.push(a.idle);
+    if (a && a.trick) {
+      if (a.idle) list.push(a.idle);
+      if (a.scissor) list.push(a.scissor);
+    }
     list.forEach(function (f) {
       if (!f) return;
       var im = new Image();
