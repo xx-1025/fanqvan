@@ -1090,6 +1090,15 @@ img { display: block; }
   height: calc(var(--chef-h) * 1.22);
   pointer-events: auto; cursor: pointer;   /* 点一下再耍一次剪刀 */
 }
+/* 阿骏：360×360 方画布，人物 bbox 212×333（宽仅占 59%），
+   和小饭 Q 版矮胖（0.8）、阿七瘦长（0.62）都不一样。按 --chef-h 显示时
+   人比小饭小一圈，给 1.12 倍；图片本身底部有 11px 留白（3%），
+   容器 margin-bottom 再吃进去一点，脚才踩在窗沿线上。 */
+.fqc-chef[data-art="jun"] {
+  height: calc(var(--chef-h) * 1.12);
+  margin-bottom: -6px;
+  pointer-events: auto; cursor: pointer;   /* 点一下播一遍动作 */
+}
 .fqc-chef[data-st="think"] { animation: fqc-think 1.5s ease-in-out infinite; }
 .fqc-chef[data-st="talk"] { animation: fqc-talk .46s ease-in-out infinite; }
 .fqc-chef[data-st="danger"] { animation: fqc-jump .42s ease-in-out 3; }

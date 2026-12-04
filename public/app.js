@@ -2917,6 +2917,7 @@ function cookSpeak() {
 const CHEF_VOICE = {
   xiaofan: { rate: 0.95, pitch: 0.95 },
   a7: { rate: 1.12, pitch: 1.12 },
+  jun: { rate: 1.18, pitch: 1.06 },   // 阿骏：跑单的，快、利索
   qi: { rate: 0.82, pitch: 0.62 },
   may: { rate: 1.0, pitch: 1.28 },
   k: { rate: 1.16, pitch: 0.8 },
@@ -2928,6 +2929,7 @@ const CHEF_VOICE = {
 const CHEF_HELLO = {
   xiaofan: function (d) { return d ? d + '是吧，我看着火，有事我出声。' : '我看着火，有事我出声。'; },
   a7: function (d) { return d ? '哎，' + d + '啊？行，火我帮你看着，你忙你的。' : '哎，火我看着，你忙你的。'; },
+  jun: function (d) { return d ? '单接了，' + d + '。火我盯着，你快点，凉了就废了。' : '单接了。火我盯着，你快点。'; },
   qi: function (d) { return d ? '做' + d + '。我看着。' : '做吧。我看着。'; },
   may: function (d) { return d ? d + '啊？够唔够料啊。我看着啦，有事先讲。' : '我看着啦，唔好急。'; },
   k: function (d) { return d ? '做' + d + '。火我盯着，你稳住。' : '火我盯着，你稳住。'; },
@@ -2938,6 +2940,7 @@ function chefRole() {
   const r = state.me && state.me.cookRole;
   if (r && r.id === 'custom' && r.name) return { id: 'custom', name: r.name };
   if (r && r.id === 'a7') return { id: 'a7', name: '阿七' };
+  if (r && r.id === 'jun') return { id: 'jun', name: '阿骏' };
   if (r && r.id === 'qi') return { id: 'qi', name: '柒' };
   if (r && r.id === 'may') return { id: 'may', name: '阿May' };
   if (r && r.id === 'k') return { id: 'k', name: '老K' };
@@ -2949,9 +2952,12 @@ function chefHello(dish) {
   const f = CHEF_HELLO[chefRole().id] || CHEF_HELLO.custom;
   return f(dish);
 }
-/* 有自己形象的角色：目前只有阿七（四帧 460×577，和 小饭 同画布）。
+/* 有自己形象的角色：阿七（两层叠图，转剪刀）、阿骏（121 帧序列，点一下播一遍）。
    其余先借小饭的身子——声音已经换了，脸还没换，好过让灶台边没人。 */
-function chefArt() { return chefRole().id === 'a7' ? 'a7' : ''; }
+function chefArt() {
+  const id = chefRole().id;
+  return id === 'a7' || id === 'jun' ? id : '';
+}
 
 /* ---------------- 小饭 · 陪着做（可选功能） ----------------
    和「照着做一遍」是并列的两件事：步骤、计时、食谱归 cook 层，
@@ -4098,6 +4104,8 @@ function cookRoleCardHtml() {
       '后厨干过几年。爱报数（三成油温、再两分钟），不哄人，救场先给动作。'],
     ['a7', '阿七', '理发师',
       '岛上开理发店。看什么都是手感，什么都能拿剪头发打比方，逗完你一定给个动作。'],
+    ['jun', '阿骏', '外卖骑手',
+      '一天跑几十单。不管炒糖色，只看出餐快不快、打包稳不稳、送到还热不热。点一下他会动。'],
     ['qi', '柒', '刺客',
       '不管你做什么菜，管你这个人行不行。「像你这样的人，不适合拿刀。」'],
     ['may', '阿May', '广州阿姨',

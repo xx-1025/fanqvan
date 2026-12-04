@@ -69,6 +69,9 @@
   };
 
   var el = null, win = null, video = null, chefEl = null, bodyEl = null, scissorEl = null, bubEl = null, stEl = null, seeEl = null;
+  /* 阿骏的序列帧播放状态。只有点人像才启动，播完自动回静止帧。
+     seqT 是下一帧的定时器，close 时必须清掉，否则小窗关了还在后台换 src。 */
+  var seqT = 0, seqPlaying = false, seqIdx = 0;
   var latEl = null;
   var stream = null, snapCv = null, miniCv = null;
   var cam = { w: 0, h: 0, facing: '', track: null };
@@ -149,9 +152,9 @@
     latEl = el.querySelector('.fqc-lat');
 
     el.addEventListener('click', function (e) {
-      /* 点人像：换个动作再耍一次（只有配了剪刀层的角色会返回 true）。
+      /* 点人像：阿七换个动作耍一次，阿骏播一遍序列帧。
          现在人像是容器里两张图，点中的是内层 img，得按容器判。 */
-      if (chefEl && chefEl.contains(e.target) && playAct()) { queueAct(); return; }
+      if (chefEl && chefEl.contains(e.target) && (playSeq() || playAct())) { queueAct(); return; }
       var b = e.target.closest ? e.target.closest('[data-fqc]') : null;
       if (!b) return;
       var act = b.getAttribute('data-fqc');
@@ -322,6 +325,17 @@
       /* 剪刀层单独一张；setFrame 会把它叠在 body 上。 */
       scissor: 'scissor',
       pose: { idle: 'body', think: 'body', talk: 'body', greet: 'body', notice: 'body', danger: 'body' }
+    },
+    /* 阿骏 = 121 张透明序列帧（tools/kid_cutout.mjs 从视频逐帧抠的）。
+       和阿七完全两套机制：阿七是 CSS 转剪刀层，阿骏是换 src 放动画。
+       静止 = f_000；点击人像播一整遍（8fps × 121 帧 ≈ 15 秒），播完回 f_000。
+       **不自动定时播** —— 用户要的就是「点他才动，不然静止」。
+       360×360 画布、人物 bbox 212×333（顶部留 17px、底部留 10px），
+       显示高度按 --chef-h 给，靠 CSS 把底边留白抵掉，脚才踩在窗沿上。 */
+    jun: {
+      base: '/assets/chef/jun/f_', v: 1, seq: 121, fps: 8,
+      idle: '000',
+      pose: { idle: '000', think: '000', talk: '000', greet: '000', notice: '000', danger: '000' }
     }
   };
   var ART_DEFAULT = { base: '/assets/chef/', v: 3 };
@@ -359,7 +373,9 @@
     if (a && a.pose) f = a.pose[s] || a.idle || f;
     else if (f === 'stand' && a && a.idle) f = a.idle;
     endAct();                                       /* 说话、指锅优先，动作立刻让位 */
-    setSrc(frameUrl(f));
+    /* 阿骏正在播序列帧时，说话/指锅不抢他的画面 —— 姿态本来也都是 000，
+       抢了只会把动画打回第一帧，看着像卡住。播完 stopSeq 自己会归位。 */
+    if (!(seqPlaying && a && a.seq)) setSrc(frameUrl(f));
     setScissor(a);
   }
 
@@ -383,6 +399,38 @@
     { id: 'flick', w: 2, cls: 'a7-flick', ms: 520 }
   ];
   var ACT_TOTAL = ACTS.reduce(function (s, a) { return s + a.w; }, 0);
+
+  /* 阿骏：点一下播一遍 121 帧，播完回静止帧。
+     和阿七的 act 互斥 —— 一个靠换 src，一个靠 CSS 转剪刀层，
+     同一个角色只会命中其中一个（ART 里要么有 seq 要么有 trick）。
+     播放中再点不打断，免得从头开始像卡住。说话/指锅不打断播放：
+     那些走 setFrame 换的是同一帧 000，播完自然归位。 */
+  function playSeq() {
+    var a = ART[S.art];
+    if (!a || !a.seq || !S.open || !bodyEl) return false;
+    if (seqPlaying) return true;                 /* 播着就别重启 */
+    seqPlaying = true;
+    seqIdx = 0;
+    var tick = function () {
+      if (!S.open || !seqPlaying || ART[S.art] !== a) { stopSeq(); return; }
+      if (seqIdx >= a.seq) { stopSeq(); return; }   /* 播完归位 */
+      var n = ('00' + seqIdx).slice(-3);
+      setSrc(frameUrl(n));
+      seqIdx++;
+      seqT = setTimeout(tick, Math.round(1000 / (a.fps || 8)));
+    };
+    tick();
+    return true;
+  }
+
+  function stopSeq() {
+    if (seqT) { clearTimeout(seqT); seqT = 0; }
+    if (!seqPlaying) return;
+    seqPlaying = false;
+    seqIdx = 0;
+    var a = ART[S.art];
+    if (a && a.seq) setSrc(frameUrl(a.idle));    /* 回到第 0 帧站着 */
+  }
 
   function actReady() {
     var a = ART[S.art];
@@ -455,6 +503,11 @@
     if (a && a.trick) {
       if (a.idle) list.push(a.idle);
       if (a.scissor) list.push(a.scissor);
+    }
+    /* 阿骏：121 帧全预热。每帧才 13KB，全预热 ~2MB，点下去才会顺滑；
+       不预热就是点一下白一下，比不动还像坏了。 */
+    if (a && a.seq) {
+      for (var i = 0; i < a.seq; i++) list.push(('00' + i).slice(-3));
     }
     list.forEach(function (f) {
       if (!f) return;
@@ -988,7 +1041,9 @@
            放在 say 之后：say 会把姿势设成站着说，这里再盖成招手。 */
         /* 阿七不招手 —— 他出场就是站在那儿转剪刀，比招手更像他。
            没配剪刀层的角色还是走原来的招手。 */
-        if (!actReady() || !ART[S.art].trick) chefSet('greet', 2800);
+        if (ART[S.art] && ART[S.art].seq) {
+          /* 阿骏开场就站着 —— 他的动作是「点一下才播」，开场自己晃等于破功。 */
+        } else if (!actReady() || !ART[S.art].trick) chefSet('greet', 2800);
         else queueAct(700);
         /* 小窗默认在右下角，一定压住一部分步骤文字。
            不教的话没人知道能拖 —— 和演示页同一个坑。 */
@@ -997,7 +1052,7 @@
           try { placed = !!localStorage.getItem(POS_KEY); } catch (e) {}
           if (!S.open || S.dragged || placed) return;
           bubble('按住这个小窗能挪开，别挡着步骤。', 'tip', 4200);
-          chefSet('greet', 3200);   // 招手叫你注意这句提示
+          if (!(ART[S.art] && ART[S.art].seq)) chefSet('greet', 3200);   // 招手叫你注意这句提示
         }, 3000);
 
         /* 「换了个摄像头之后就不准了」这类事，得有个当场能看见的证据。
@@ -1081,6 +1136,7 @@
     if (bubT) { clearTimeout(bubT); bubT = 0; }
     if (chefT) { clearTimeout(chefT); chefT = 0; }
     if (S.nextT) { clearTimeout(S.nextT); S.nextT = 0; }
+    stopSeq();
     endAct();
     if (el) {
       el.classList.remove('on');
