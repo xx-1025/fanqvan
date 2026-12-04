@@ -4,6 +4,34 @@
 
 ---
 
+## 2026-12-04（2.61.0：修「点人物没反应」—— 指针捕获吃掉了 click）
+
+**症状**：线上点阿骏（棕发男孩）的身体完全不动。阿七其实也一样，只是他每 6~10 秒自动
+转一次剪刀，把这个 bug 盖住了；阿骏只靠点击触发，2.60.0 一上线就露。
+
+**根因**：`dragWin` 在 `.fqc-win` 上既 `setPointerCapture` 又 `preventDefault`，而
+`.fqc-chef` 是它的子元素。指针捕获之后浏览器把 click 的 target 改写成捕获元素 —— 探针
+实测 `clicks: ["fqc-win"]`，于是 `chefEl.contains(e.target)` 恒为 false，
+`playSeq()/playAct()` 永不执行。
+
+**为什么上一轮验证没发现**：测的是 `Input.dispatchTouchEvent`，这条路径在无头里不产生被
+改写的 click，所以全绿；真机触摸走 pointer 捕获，行为等同于鼠标那条失败路径。已改为用
+`Input.dispatchMouseEvent` 做回归。
+
+**修法**：不再依赖 click 的 target。`pointerdown` 记下落点是否在人物上（`d.hitChef`），
+`pointerup` 没移动就算一次点击，走 `tapChef()`（250ms 去重，电脑端 click 照旧）。
+顺带把「收气泡」从 pointerdown 挪到真正开始拖动时 —— 只是点一下人物，气泡不该闪掉。
+
+**A/B 对照（同一脚本、同一账号）**：
+
+| 版本 | 鼠标（真机路径） | 触摸 | 拖动 |
+|---|---|---|---|
+| 改前 | `f_000→f_000` FAIL | PASS | — |
+| 改后 | `f_000→f_004→f_011` PASS | PASS | `(224,480)→(184,450)` PASS |
+
+**教训**：父元素做指针捕获 + 靠 `e.target` 判断子元素点击 = 真机一定点不动。
+落点判断要用 pointerdown 的 target。
+
 ## 2026-12-04（2.60.0：新角色阿骏 —— 点一下才动的序列帧形象）
 
 用户给了桌面一个「Q版动漫男角色透明背景动作视频生成.mp4」，要求做成阿七那样、

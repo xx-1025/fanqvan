@@ -153,8 +153,10 @@
 
     el.addEventListener('click', function (e) {
       /* 点人像：阿七换个动作耍一次，阿骏播一遍序列帧。
-         现在人像是容器里两张图，点中的是内层 img，得按容器判。 */
-      if (chefEl && chefEl.contains(e.target) && (playSeq() || playAct())) { queueAct(); return; }
+         电脑端走这里；真机上这一下大多已经被 dragWin 的 pointerup 接走了
+         （那里会调 setPointerCapture + preventDefault，click 的 target 会被
+         改写成 .fqc-win），tapChef 内部按时间戳去重，不会播两遍。 */
+      if (chefEl && chefEl.contains(e.target) && tapChef()) return;
       var b = e.target.closest ? e.target.closest('[data-fqc]') : null;
       if (!b) return;
       var act = b.getAttribute('data-fqc');
@@ -216,16 +218,38 @@
        拖完如果正好还有话挂着，松手后重算一次就够。 */
   }
 
+  /* 点人像的统一入口。
+     为什么不能只靠 click：dragWin 在 .fqc-win 上既 setPointerCapture 又
+     preventDefault，而 .fqc-chef 是它的子元素 —— 捕获之后浏览器把后续
+     pointer 事件、以及 click 的 target 都改写成捕获元素，
+     chefEl.contains(target) 恒为 false，真机上点人物就是「一点反应都没有」。
+     阿七每 6~10 秒自动转一次剪刀，把这个 bug 盖住了；阿骏只靠点击触发，
+     才露出来（2026-12-04 用户报「线上点棕发男孩不动」）。
+     可靠做法：pointerdown 时记下落点是否在人物上，pointerup 没移动就算一次点。
+     click 仍保留给电脑端，靠时间戳去重。 */
+  var tapAt = 0;
+  function tapChef() {
+    var now = Date.now();
+    if (now - tapAt < 250) return true;     /* 同一次点击的 pointerup 与 click 只算一次 */
+    tapAt = now;
+    if (playSeq() || playAct()) { queueAct(); return true; }
+    return false;
+  }
+
   function dragWin() {
-    var d = { on: false, id: 0, sx: 0, sy: 0, ox: 0, oy: 0, moved: false };
+    var d = { on: false, id: 0, sx: 0, sy: 0, ox: 0, oy: 0, moved: false, hitChef: false };
     win.addEventListener('pointerdown', function (e) {
       if (e.button && e.button !== 0) return;
       if (e.target.closest && e.target.closest('.fqc-ic')) return;   // 按钮不参与拖
+      /* 落点在人物上：这一幕既可能是「拖窗口」，也可能是「点他」。
+         先都当拖处理，松手时看有没有移动再决定（见 end）。 */
+      d.hitChef = !!(e.target.closest && e.target.closest('.fqc-chef'));
       /* 电脑端要挡原生拖拽/选字，否则 pointermove 会被浏览器接管 */
       try { e.preventDefault(); } catch (err) {}
-      /* 拖的时候先把话收起来：气泡位置是贴着人算的，跟着一路挪要不停重排，
-         而且一扇窗子上挂着半句话也很吵。松手后下一句会重新贴回去。 */
-      if (bubEl) bubEl.classList.remove('on');
+      /* 拖的时候把话收起来：气泡位置是贴着人算的，跟着一路挪要不停重排，
+         而且一扇窗子上挂着半句话也很吵。松手后下一句会重新贴回去。
+         注意只在**真的开始拖**时才收（见 pointermove）——
+         只是点一下人物的话，气泡不该闪一下就没。 */
       var r = win.getBoundingClientRect();
       d.on = true; d.moved = false; d.id = e.pointerId;
       d.sx = e.clientX; d.sy = e.clientY; d.ox = r.left; d.oy = r.top;
@@ -235,8 +259,11 @@
       if (!d.on || e.pointerId !== d.id) return;
       var dx = e.clientX - d.sx, dy = e.clientY - d.sy;
       if (!d.moved && Math.abs(dx) + Math.abs(dy) < 8) return;
-      d.moved = true;
-      win.classList.add('drag');
+      if (!d.moved) {
+        d.moved = true;
+        win.classList.add('drag');
+        if (bubEl) bubEl.classList.remove('on');   /* 真开始拖了才收气泡 */
+      }
       place(d.ox + dx, d.oy + dy);
     });
     function end(e) {
@@ -250,6 +277,10 @@
         try {
           localStorage.setItem(POS_KEY, JSON.stringify({ x: Math.round(r.left), y: Math.round(r.top) }));
         } catch (err) {}
+      } else if (d.hitChef && (!e || e.type !== 'pointercancel')) {
+        /* 落在人物上、手没移动 —— 这就是「点了他一下」。
+           真机只有这条路靠得住：click 的 target 已经被捕获改写掉了。 */
+        tapChef();
       }
     }
     win.addEventListener('pointerup', end);

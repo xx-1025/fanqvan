@@ -204,6 +204,18 @@ TA：我今天做了三个菜，三个都糊了，我是不是不适合做饭
 **不自动定时播、开场不招手** —— 用户要的就是「不点就静止」。
 `close()` 必须 `stopSeq()` 清定时器，否则关窗后还在后台换 src。
 
+**最坑的一条（2.61.0 修）：点人像不能用 click 的 target 判断。**
+`dragWin` 在 `.fqc-win` 上既 `setPointerCapture` 又 `preventDefault`，而 `.fqc-chef` 是它的
+子元素。指针捕获之后浏览器把 click 的 target 改写成捕获元素——实测拿到的是 `fqc-win`
+而不是那张 img，于是 `chefEl.contains(e.target)` 恒为 false，`playSeq()/playAct()` 永不执行。
+阿七每 6~10 秒自动转一次剪刀，把这个 bug 盖了很久；阿骏只靠点击触发，2.60.0 一上线就露。
+**可靠做法**：`pointerdown` 时记下落点是否在人物上（`d.hitChef`），`pointerup` 没移动就算
+一次点击，走 `tapChef()`（250ms 去重，电脑端的 click 照旧可用）。判断落点永远用 pointerdown
+的 target，不要用 click 的 target。
+**验证也要跟着改**：`Input.dispatchTouchEvent` 在无头里不产生被改写的 click，测出来全绿但真机
+点不动；必须用 `Input.dispatchMouseEvent`（真实走 pointerdown→capture→pointerup→click）
+才能复现。另外「收气泡」要从 pointerdown 挪到真正开始拖动时，否则点一下人物气泡会闪掉。
+
 ### 小动作：转剪刀 —— 分层绕柄环（2.58.0 定型）
 
 阿七不是「演一次就定住」，而是隔几秒随手转一下剪刀。这段前后做了五版，
