@@ -1044,6 +1044,49 @@ img { display: block; }
   box-shadow: inset 0 0 0 1px rgba(240, 180, 95, .35);
 }
 .fqc-ic.look:active { background: rgba(240, 180, 95, .5); }
+/* 「换」：五个按钮里唯一会打开一层东西的，用汉字不用图标 ——
+   22px 画两个小人 / 两条箭头，一米外全是灰点，一个字最快认出来。 */
+.fqc-ic.who { font-size: 12px; font-weight: 800; line-height: 1; }
+.fqc-ic.who.on { background: rgba(240, 180, 95, .32); color: #ffd79a; }
+
+/* 换人条：从窗口上沿翻出来的一条横滑带。
+   不做全屏抽屉 —— 厨房里最贵的是「能看见锅」的那块屏幕，
+   为换个人挡住半口锅，换完还得等它收回去。
+   **抬 104px**：角色是站在窗沿上的，身子探出窗口一截，
+   贴着窗口上沿翻出来正好糊在他脸上。抬过他的头顶，条子归条子、人归人。
+   横向能滑：六个角色放不下一行，手指划一下比翻两页快。 */
+.fqc-roles {
+  position: absolute; left: 0; right: 0; bottom: calc(100% + 104px);
+  display: none; gap: 2px; padding: 6px 5px;
+  border-radius: 12px; border: 1px solid #3c3025;
+  background: rgba(20, 15, 11, .95);
+  overflow-x: auto; overflow-y: hidden;
+  touch-action: pan-x;
+  scrollbar-width: none;
+}
+.fqc-roles::-webkit-scrollbar { display: none; }
+.fqc-roles.on { display: flex; }
+/* 窗口被拖到屏幕顶部时，条子改从下沿翻出去，否则长到屏幕外 */
+.fqc-roles.below { bottom: auto; top: calc(100% + 8px); }
+.fqc-r {
+  flex: none; width: 45px; padding: 2px 0 3px;
+  display: flex; flex-direction: column; align-items: center; gap: 3px;
+  border: 0; border-radius: 9px; background: transparent; cursor: pointer;
+  color: #efe4d4; font: inherit;
+}
+.fqc-r:active { background: rgba(255, 255, 255, .12); }
+.fqc-av {
+  width: 34px; height: 34px; border-radius: 50%; overflow: hidden;
+  display: grid; place-items: center;
+  background: #33291f; box-shadow: inset 0 0 0 1px #4a3c2d;
+}
+/* 立绘是全身像，圆形里只留到胸口：object-position 往上压，
+   不然 34px 里只剩一双脚，谁也认不出是谁。 */
+.fqc-av img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 8%; }
+.fqc-av i { font-style: normal; font-size: 15px; font-weight: 800; color: #f0dcc2; }
+.fqc-r b { font-size: 10.5px; font-weight: 800; line-height: 1.1; white-space: nowrap; }
+.fqc-r.on .fqc-av { box-shadow: 0 0 0 2px #f0b45f; }
+.fqc-r.on b { color: #ffd79a; }
 
 /* 延迟：窗口下沿一个小数。
    慢的时候变暖色 —— 「是网慢还是镜头看不清」这个问题，

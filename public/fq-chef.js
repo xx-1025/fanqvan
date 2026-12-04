@@ -69,6 +69,10 @@
   };
 
   var el = null, win = null, video = null, chefEl = null, bodyEl = null, scissorEl = null, bubEl = null, stEl = null, seeEl = null;
+  var rolesEl = null;
+  /* 换人的三个状态：名单、当前选中、选完交回给谁。
+     名单由 app.js 给 —— 角色存在账号上，这个文件不该知道有几个人、各叫什么。 */
+  var roleItems = [], roleCur = '', roleCb = null;
   /* 阿骏的序列帧播放状态。只有点人像才启动，播完自动回静止帧。
      seqT 是下一帧的定时器，close 时必须清掉，否则小窗关了还在后台换 src。 */
   var seqT = 0, seqPlaying = false, seqIdx = 0;
@@ -123,10 +127,17 @@
             /* 自动看是「它自己觉得有事才开口」；这一颗是「你让它现在看」。
                两件事都要有：前者省电省帧，后者是「我说了算」的那个按钮。 */
             '<button class="fqc-ic look" data-fqc="look" title="立刻看一眼">' + iconEye() + '</button>' +
+            /* 换人：做饭到一半想换个说话的，不该被赶回「编辑资料」。
+               用汉字「换」而不是图标 —— 灶台边一米外，两个小人叠在一起
+               和两条箭头都认不出来，一个字最快。 */
+            '<button class="fqc-ic who" data-fqc="who" title="换个人陪你" hidden>换</button>' +
             '<button class="fqc-ic" data-fqc="mute" title="静音">' + iconMute() + '</button>' +
             '<button class="fqc-ic" data-fqc="off" title="不让它看">' + iconOff() + '</button>' +
           '</div>' +
         '</div>' +
+        /* 换人条：横向一条，从窗口上沿翻出来。列表由 app.js 传进来 ——
+           这个文件不认识角色，只按 art 取头像，免得两边各写一份名字。 */
+        '<div class="fqc-roles" role="group" aria-label="换个人陪你"></div>' +
         /* 形象层：一张容器里叠两张同画布的图。普通角色只有 body 一张；
            阿七多一张 scissor（只含剪刀），绕手指柄环转 —— 身体不动，剪刀动。
            之前把剪刀画进身体图里再整张旋转，用户说「跟丢剪刀了」。 */
@@ -150,8 +161,14 @@
     stEl = el.querySelector('.fqc-st');
     seeEl = el.querySelector('.fqc-see');
     latEl = el.querySelector('.fqc-lat');
+    rolesEl = el.querySelector('.fqc-roles');
 
     el.addEventListener('click', function (e) {
+      /* 选人条开着的时候，点窗口里别处就收起来（点条子和「换」除外） */
+      if (rolesEl && rolesEl.classList.contains('on') && e.target.closest &&
+          !e.target.closest('.fqc-roles') && !e.target.closest('[data-fqc="who"]')) {
+        toggleRoles(false);
+      }
       /* 点人像：阿七换个动作耍一次，阿骏播一遍序列帧。
          电脑端走这里；真机上这一下大多已经被 dragWin 的 pointerup 接走了
          （那里会调 setPointerCapture + preventDefault，click 的 target 会被
@@ -163,6 +180,8 @@
       if (act === 'off') close();
       else if (act === 'mute') toggleMute();
       else if (act === 'look') lookNow();
+      else if (act === 'who') toggleRoles();
+      else if (act === 'role') pickRole(b.getAttribute('data-rid'));
     });
 
     /* 拖动：手上有油、手机架得远，写死一个角必然挡到一部分人的锅。
@@ -178,6 +197,7 @@
     miniCv = document.createElement('canvas');
     miniCv.width = 48; miniCv.height = 48;
     restorePos();
+    paintRoles();      /* app.js 可能在小窗建起来之前就把名单传了 */
   }
 
   function iconEye() {
@@ -236,11 +256,125 @@
     return false;
   }
 
+  /* ---------------- 换人 ----------------
+     为什么放在小窗里而不是让他回「编辑资料」：
+     人是做到一半才想换的（这一个话太少 / 那个太吵），这时候离开锅去翻三层菜单，
+     换完回来火都老了。一个「换」字、一次点击，是这件事该有的成本。
+     名单和落库都在 app.js：角色是账号上的数据，这个文件只负责画和回传。 */
+  function escHtml(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  /* 头像直接用 ART 表里的图，不再单开一套小图 ——
+     换立绘时头像跟着换，不会出现「条里是旧脸、窗口里是新脸」。 */
+  function faceOf(r) {
+    var a = r && r.art ? ART[r.art] : null;
+    if (!a) return '';
+    var f = a.seq ? (a.idle || '000') : 'stand';
+    return a.base + f + '.webp?v=' + a.v;
+  }
+
+  function paintRoles() {
+    if (!rolesEl) return;
+    var h = '';
+    for (var i = 0; i < roleItems.length; i++) {
+      var r = roleItems[i] || {};
+      var face = faceOf(r);
+      var av = face
+        ? '<img src="' + face + '" alt="">'
+        : '<i>' + escHtml(r.short || String(r.name || '?').slice(0, 1)) + '</i>';
+      h += '<button class="fqc-r' + (r.id === roleCur ? ' on' : '') + '" data-fqc="role"' +
+        ' data-rid="' + escHtml(r.id) + '" title="' + escHtml(r.name) + '">' +
+        '<span class="fqc-av">' + av + '</span>' +
+        '<b>' + escHtml(r.name) + '</b></button>';
+    }
+    rolesEl.innerHTML = h;
+    /* 只有一个人就别给「换」——点了只会看到自己 */
+    var who = el && el.querySelector('[data-fqc="who"]');
+    if (who) who.hidden = roleItems.length < 2;
+  }
+
+  function toggleRoles(force) {
+    if (!rolesEl) return;
+    var on = typeof force === 'boolean' ? force : !rolesEl.classList.contains('on');
+    if (on) {
+      paintRoles();
+      /* 选人的时候把嘴闭上、气泡收掉：条子要占位置，压着半句话也读不清。
+         不 hush 的话声音还在说，用户会以为「换了人他还在念旧台词」。 */
+      hush();
+      if (bubEl) bubEl.classList.remove('on');
+    }
+    /* 窗口可能被拖到屏幕顶上，条子从上面翻会翻到屏幕外 ——
+       上面没位置就改从下沿翻（CSS 的 .below）。
+       176 = 条子高度 + 人像身高 + 两道 8px 间隙。 */
+    if (on && win) {
+      var r = win.getBoundingClientRect();
+      rolesEl.classList.toggle('below', r.top < 176);
+    }
+    rolesEl.classList.toggle('on', on);
+    var w = el && el.querySelector('[data-fqc="who"]');
+    if (w) w.classList.toggle('on', on);
+  }
+
+  function pickRole(id) {
+    if (!id) return;
+    if (id === roleCur) { toggleRoles(false); return; }
+    /* 先把自己的选中态改掉再回调：保存要一次网络往返，
+       这几百毫秒里条子还停在旧的人身上，看着像没点上。 */
+    roleCur = id;
+    paintRoles();
+    toggleRoles(false);
+    if (roleCb) { try { roleCb(id); } catch (e) {} }
+  }
+
+  function setRoles(items, cur, cb) {
+    roleItems = Array.isArray(items) ? items.slice(0, 12) : [];
+    roleCur = String(cur || '');
+    roleCb = typeof cb === 'function' ? cb : null;
+    if (el) paintRoles();
+  }
+
+  /* 当场换人：形象、声音、开场白一起换，不重开摄像头。
+     记忆要清 —— 不清的话新角色会接着说上一个人没说完的话，
+     第一句就露馅（「刚才我说该翻面了」——他根本没说过）。 */
+  function setRole(o) {
+    o = o || {};
+    if (!S.open) return;
+    stopSeq();                 /* 先按旧角色收尾（要把 src 归位到旧 idle） */
+    endAct();
+    if (S.nextT) { clearTimeout(S.nextT); S.nextT = 0; }
+    S.art = String(o.art || '');
+    S.name = String(o.name || '').slice(0, 12);
+    S.voice = o.voice || null;
+    S.hello = typeof o.hello === 'function' ? o.hello : null;
+    S.lastSee = '';
+    S.lastTip = '';
+    S.lastTipAt = 0;
+    S.quietStreak = 0;
+    S.blind = 0;
+    S.spokeAt = 0;
+    S.hist = [];
+    S.stepAt = Date.now();
+    if (chefEl) chefEl.setAttribute('data-art', S.art);
+    if (win) win.setAttribute('aria-label', (S.name || '小饭') + '正在看着锅');
+    setFrame('idle');
+    setSt(S.step ? ('第 ' + (S.step.i + 1) + ' 步') : '盯着', '');
+    setSee('');
+    warmFrames();
+    queueAct(1200);
+    /* 换完必须出声。不出声的话用户看到的就是「图换了，但没反应」，
+       会再点一次，然后以为坏了。 */
+    say(S.hello ? S.hello(S.dish)
+                : (S.dish ? (S.dish + '是吧，我看着火。有事我出声。') : '我看着火，有事我出声。'), '', 5200);
+  }
+
   function dragWin() {
     var d = { on: false, id: 0, sx: 0, sy: 0, ox: 0, oy: 0, moved: false, hitChef: false };
     win.addEventListener('pointerdown', function (e) {
       if (e.button && e.button !== 0) return;
-      if (e.target.closest && e.target.closest('.fqc-ic')) return;   // 按钮不参与拖
+      if (e.target.closest && e.target.closest('.fqc-ic, .fqc-roles')) return;   // 按钮和选人条不参与拖
       /* 落点在人物上：这一幕既可能是「拖窗口」，也可能是「点他」。
          先都当拖处理，松手时看有没有移动再决定（见 end）。 */
       d.hitChef = !!(e.target.closest && e.target.closest('.fqc-chef'));
@@ -531,15 +665,18 @@
   function warmFrames() {
     var list = ['stand', 'wave', 'point', 'alarm'];
     var a = ART[S.art];
+    /* 阿骏只有序列帧，没有 stand/wave 这几张 —— 照原样预热会打四个 404。
+       纯浪费，但日志里天天四条红字，查真问题时会先被它带偏。 */
+    if (a && a.seq) {
+      list = [];
+      for (var i = 0; i < a.seq; i++) list.push(('00' + i).slice(-3));
+    }
     if (a && a.trick) {
       if (a.idle) list.push(a.idle);
       if (a.scissor) list.push(a.scissor);
     }
     /* 阿骏：121 帧全预热。每帧才 13KB，全预热 ~2MB，点下去才会顺滑；
        不预热就是点一下白一下，比不动还像坏了。 */
-    if (a && a.seq) {
-      for (var i = 0; i < a.seq; i++) list.push(('00' + i).slice(-3));
-    }
     list.forEach(function (f) {
       if (!f) return;
       var im = new Image();
@@ -1173,6 +1310,7 @@
       el.classList.remove('on');
       if (bubEl) bubEl.classList.remove('on');
       if (seeEl) seeEl.classList.remove('on');
+      toggleRoles(false);
     }
     try {
       if (window.FQChef && window.FQChef.onClose) window.FQChef.onClose();
@@ -1183,6 +1321,8 @@
     open: open,
     close: close,
     setStep: setStep,
+    setRole: setRole,
+    setRoles: setRoles,
     isOpen: function () { return S.open; },
     hush: hush,
     say: say,

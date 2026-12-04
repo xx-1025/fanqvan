@@ -2955,8 +2955,7 @@ function chefHello(dish) {
 /* 有自己形象的角色：阿七（两层叠图，转剪刀）、阿骏（121 帧序列，点一下播一遍）。
    其余先借小饭的身子——声音已经换了，脸还没换，好过让灶台边没人。 */
 function chefArt() {
-  const id = chefRole().id;
-  return id === 'a7' || id === 'jun' ? id : '';
+  return roleArt(chefRole().id);
 }
 
 /* ---------------- 小饭 · 陪着做（可选功能） ----------------
@@ -2985,6 +2984,8 @@ async function cookChefToggle() {
   if (c.chefOn) { cookChefClose(false); return; }
   if (!window.FQChef) { toast('这个版本还没有' + chefName() + '，刷新一下再试', 'err'); return; }
   c.chefAsked = true;
+  /* 名单先给：小窗一建起来就把换人条画好，别等用户想换时才发现是空的 */
+  try { window.FQChef.setRoles(cookRoleChoices(), chefRole().id, cookPickRole); } catch (e) { /* 忽略 */ }
   try {
     await window.FQChef.open({
       dish: c.dish || '',
@@ -4089,32 +4090,76 @@ function frameCardHtml() {
   '</div>';
 }
 
+/* 六个角色 + 自定义。文案只留这一份 ——
+   编辑资料里的卡片、做饭模式小窗的换人条都从这里取。
+   加一个人只改这里 + server.js 的 PERSONA/ROLE_IDS，别在第二个地方再抄一遍名字。 */
+const COOK_ROLES = [
+  ['xiaofan', '小饭', '默认',
+    '后厨干过几年。爱报数（三成油温、再两分钟），不哄人，救场先给动作。'],
+  ['a7', '阿七', '理发师',
+    '岛上开理发店。看什么都是手感，什么都能拿剪头发打比方，逗完你一定给个动作。'],
+  ['jun', '阿骏', '外卖骑手',
+    '一天跑几十单。不管炒糖色，只看出餐快不快、打包稳不稳、送到还热不热。点一下他会动。'],
+  ['qi', '柒', '刺客',
+    '不管你做什么菜，管你这个人行不行。「像你这样的人，不适合拿刀。」'],
+  ['may', '阿May', '广州阿姨',
+    '什么都归到上火、湿热、够不够补。管得宽，把你当自家小孩。'],
+  ['k', '老K', '健身教练',
+    '先看蛋白，再看油，最后才看味道。省下的不是油，是明天的体重。'],
+  ['custom', '自己写一个', '自定义',
+    '起个名字，写一句他是谁、怎么说话。安全规则不会跟着改。']
+];
+
+/* 换人条里没有立绘的角色用这个字当头像 —— 取名字首字会得到「阿」，
+   六个人里三个叫阿，等于没区分。 */
+const ROLE_SHORT = { xiaofan: '饭', a7: '七', jun: '骏', qi: '柒', may: 'May', k: 'K', custom: '我' };
+
+/* 有自己形象的只有这两个，其余先借小饭的身子 */
+function roleArt(id) { return id === 'a7' || id === 'jun' ? id : ''; }
+
+/* 给小窗换人条：只传它要的三样（id / 名字 / 用哪套头图）。
+   它在自己的 ART 表里按 art 取图，这边不拼 URL，版本号不会两边漂。 */
+function cookRoleChoices() {
+  const list = COOK_ROLES.map(function (c) {
+    return { id: c[0], name: c[1], short: ROLE_SHORT[c[0]] || '', art: roleArt(c[0]) };
+  });
+  /* 正用着自定义角色时补一个进条子 —— 不补的话六个人里没有一个亮着，
+     用户会以为「当前没人」，其实是他在用自己写的那个。 */
+  const cur = chefRole();
+  if (cur.id === 'custom') {
+    list.unshift({ id: 'custom', name: cur.name, short: ROLE_SHORT.custom, art: '' });
+  }
+  return list;
+}
+
+/* 小窗里选完人：先落库，再当场换脸换声音。
+   落库失败要把选中态滚回去 —— 不然条子和资料页说的不是同一个人，
+   下次开窗又变回来，用户只会觉得「这东西记不住事」。 */
+async function cookPickRole(id) {
+  if (!id || id === chefRole().id) return;
+  const ok = await saveCookRole({ id });
+  if (!window.FQChef) return;
+  window.FQChef.setRoles(cookRoleChoices(), chefRole().id, cookPickRole);
+  if (!ok) return;
+  if (window.FQChef.isOpen()) {
+    window.FQChef.setRole({
+      voice: chefVoice(), hello: chefHello, art: chefArt(), name: chefName()
+    });
+  }
+  if (state.cook) cookChefPaint(state.cook.chefOn);
+}
+
 /* 陪做角色选择。点一下立即存，不再点「保存」——
    选角色是个一秒钟的动作，多一步确认反而像表单。
    只有「自定义」要填字，才需要一次保存。
 
    每个角色都来自**另一个行当**，用自己的标准看你做饭。
-   不是「同一个厨子换语气」，那样只会得到四个话一样多的人。 */
+   不是「同一个厨子换语气」，那样只会得到六个话一样多的人。 */
 function cookRoleCardHtml() {
   const cur = chefRole();
   const r = (state.me && state.me.cookRole) || {};
   const saved = r.id === 'custom';
-  const cards = [
-    ['xiaofan', '小饭', '默认',
-      '后厨干过几年。爱报数（三成油温、再两分钟），不哄人，救场先给动作。'],
-    ['a7', '阿七', '理发师',
-      '岛上开理发店。看什么都是手感，什么都能拿剪头发打比方，逗完你一定给个动作。'],
-    ['jun', '阿骏', '外卖骑手',
-      '一天跑几十单。不管炒糖色，只看出餐快不快、打包稳不稳、送到还热不热。点一下他会动。'],
-    ['qi', '柒', '刺客',
-      '不管你做什么菜，管你这个人行不行。「像你这样的人，不适合拿刀。」'],
-    ['may', '阿May', '广州阿姨',
-      '什么都归到上火、湿热、够不够补。管得宽，把你当自家小孩。'],
-    ['k', '老K', '健身教练',
-      '先看蛋白，再看油，最后才看味道。省下的不是油，是明天的体重。'],
-    ['custom', '自己写一个', '自定义',
-      '起个名字，写一句他是谁、怎么说话。安全规则不会跟着改。']
-  ];
+  const cards = COOK_ROLES;
   return '<div class="card edit-card">' +
     '<p class="edit-hint">选谁在灶台边陪你做。他们不是同一个厨子换四种语气，' +
       '是四个不同行当的人，用各自的标准看你这一锅。只改说法，不改「看不清就说看不清」这些规矩。</p>' +
