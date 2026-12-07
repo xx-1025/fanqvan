@@ -286,17 +286,18 @@
      一排五个同色方块 + 大粗字，看起来就是五张图没加载出来；各自给一个暖色底，
      一排才像五个人。色相都压在暖区（20°~45°），不破坏整个小窗的调子；
      只有「自定义」给冷灰紫 —— 它不是一个人，是个入口。 */
-  /* 2.66：整排提亮一档，和立绘卡的 radial-gradient 对齐。
-     原来这几档底色最深到 #2a2b14，手机亮度一半时单字像浮在黑洞里。
-     区分仍然靠**色相**（暖 / 砖红 / 土黄 / 橄榄 / 冷紫），不靠明度。 */
+  /* 2.67：面板换成米白卡之后，这五个单字头像也跟着换成**浅底深字**。
+     上一版是深色渐变 + 米白字（为了压在深棕木盒上），放到白卡里就是五个黑洞。
+     现在按色相分开（暖橙 / 砖红 / 土黄 / 橄榄 / 冷紫），像 App 的字母头像：
+     远看能靠颜色认人，近看字也清楚。区分靠色相，不靠明度。 */
   var TONE = {
-    xiaofan: 'linear-gradient(150deg, #6e5539, #3f3020)',
-    qi: 'linear-gradient(150deg, #734140, #412625)',
-    may: 'linear-gradient(150deg, #705827, #40311a)',
-    k: 'linear-gradient(150deg, #575727, #31321a)',
-    custom: 'linear-gradient(150deg, #524868, #302c3d)'
+    xiaofan: ['linear-gradient(150deg, #ffe9d8, #ffd8bc)', '#bf5a26'],
+    qi: ['linear-gradient(150deg, #f8e3e0, #efcfcb)', '#8f4a45'],
+    may: ['linear-gradient(150deg, #fdf1d6, #f5e1b8)', '#96691c'],
+    k: ['linear-gradient(150deg, #eef1dc, #dfe4c4)', '#6a7134'],
+    custom: ['linear-gradient(150deg, #ece7f6, #d9d1ec)', '#59499b']
   };
-  var TONE_DEF = 'linear-gradient(150deg, #5e4932, #33261b)';
+  var TONE_DEF = ['linear-gradient(150deg, #f6efe4, #ecdfcc)', '#8b6a45'];
 
   /* 头像直接用 ART 表里的图，不再单开一套小图 ——
      换立绘时头像跟着换，不会出现「条里是旧脸、窗口里是新脸」。 */
@@ -317,7 +318,10 @@
       var av = face
         ? '<img src="' + face + '" alt="">'
         : '<i' + (sh.length > 1 ? ' class="long"' : '') + '>' + escHtml(sh) + '</i>';
-      var bg = face ? '' : ' style="background:' + (TONE[r.id] || TONE_DEF) + '"';
+      /* 底色 + 字色一起给：白卡上深底会脏，所以 TONE 现在是一对 [底, 字]。
+         没有立绘的角色靠这对色认人。 */
+      var tone = TONE[r.id] || TONE_DEF;
+      var bg = face ? '' : ' style="background:' + tone[0] + ';color:' + tone[1] + '"';
       /* --i 是逐张入场的延迟序号，写在这儿是为了「第几张」只有一处来源：
          按数组顺序，从右往左依次铺开。 */
       h += '<button class="fqc-r' + (r.id === roleCur ? ' on' : '') + '" data-fqc="role"' +
@@ -343,7 +347,11 @@
       if (roleItems[i] && roleItems[i].id === roleCur) { r = roleItems[i]; break; }
     }
     var face = faceOf(r);
-    box.style.background = face ? '' : (TONE[(r && r.id) || ''] || TONE_DEF);
+    /* 单字角色和白卡上的色保持一致（同一个「饭」在两处是同一个色，
+       不然底栏是深底白字、面板是浅底深字，像两个人）。 */
+    var tone = TONE[(r && r.id) || ''] || TONE_DEF;
+    box.style.background = face ? '' : tone[0];
+    box.style.color = face ? '' : tone[1];
     var sh = String((r && (r.short || String(r.name || '').slice(0, 1))) || '饭');
     box.innerHTML = face
       ? '<img src="' + face + '" alt="">'

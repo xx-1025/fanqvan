@@ -1069,13 +1069,14 @@ img { display: block; }
 }
 .fqc-whoface i {
   font-style: normal; font-size: 11px; font-weight: 800;
-  color: #f0dcc2; line-height: 1;
+  /* 颜色由 JS 按角色内联（和面板同一套浅底深字），这里只兜底 */
+  color: inherit; line-height: 1;
 }
 /* 按下去只有头像缩，不是整颗按钮变白 —— 变白是「开关」，这里是「翻看」 */
 .fqc-ic.who:active { background: transparent; }
 .fqc-ic.who:active .fqc-whoface { transform: scale(.9); }
 .fqc-ic.who.on .fqc-whoface {
-  box-shadow: inset 0 0 0 1px rgba(255, 226, 186, .24), 0 0 0 1.5px #f0b45f;
+  box-shadow: inset 0 0 0 1px rgba(255, 226, 186, .24), 0 0 0 1.5px #ff8140;
 }
 /* 下拉尖：9px 小圆当底，9px 里裸三角会糊成一团；打开时翻 180° */
 .fqc-caret {
@@ -1092,29 +1093,34 @@ img { display: block; }
 }
 .fqc-ic.who.on .fqc-caret { transform: rotate(180deg); }
 
-/* 换人：**屏幕左侧一条竖列人物卡**（2.65）。
+/* 换人：**屏幕左侧一条竖列人物卡**（2.65 定位置，2.67 换皮）。
    ------------------------------------------------------------
-   2.62 挂窗口上沿 → 糊脸；2.63/2.64 挂窗口下沿 → 要给窗口随时让位，
-   窗口一拖就跟着跑，还得算「上下哪边塞得下」。但换人这件事跟窗口在哪
-   根本没关系 —— 它是「换谁陪我」，属于整个画面。贴屏幕左边，窗口拖到
-   哪儿都不影响，也不压锅中间那块。
-   竖着排而不是横着排：八个卡横排在 390 里只能塞进 42px 一条缝，
-   竖列每张都给得到 42px 头像，还正好落在拇指够得着的左边。
-   **实底、不做毛玻璃**：底下是锅，油花和蒸汽透上来，字和脸都糊。 */
+   位置：2.62 挂窗口上沿 → 糊脸；2.63/2.64 挂下沿 → 窗口一拖就跟着跑。
+   换人跟窗口在哪没关系，它是「换谁陪我」，属于整个画面，所以贴屏幕左边。
+
+   **2.67 换皮：从「深棕木盒」改成饭圈自己的白卡片语言。**
+   上一版是 linear-gradient(#2e2318,#17110c) + 16px 圆角 + 三层大投影 + 内高光，
+   那是拟物木盒子的做法，跟站内「白卡 / 浅灰分隔线 / 微博橙 / 小圆角 / 不要硬投影」
+   完全两套。用户说「好低端」「要符合饭圈之前的风格」，指的就是这个。
+   现在：米白卡（不是纯白，贴在视频上不刺眼）+ 1px 暖灰细边 + 单层轻投影，
+   圆角收到 12（站内 --r 是 8，浮层给大两档），头像改**正圆** ——
+   站内头像、头像框全是圆的，圆角方是另一个体系。
+   仍然**实底、不做毛玻璃**：底下是锅，油花和蒸汽透上来，字和脸都糊。 */
 .fqc-roles {
   position: absolute; left: 8px; top: 50%;
   z-index: 4;
-  display: flex; flex-direction: column; gap: 4px;
-  padding: 7px 6px;
+  display: flex; flex-direction: column; gap: 1px;
+  padding: 6px 5px;
   width: max-content;
   /* 留出上下各 70px：全屏 780 时一屏放得下八个，640 的矮屏才滚。
      滚动是兜底，不是常态 —— 一进厨房先扒拉列表找人是负担。 */
   max-height: calc(100vh - 140px);
-  border-radius: 16px;
-  border: 1px solid rgba(255, 226, 186, .22);
-  background: linear-gradient(172deg, #2e2318, #17110c);
-  box-shadow: 0 2px 6px rgba(0, 0, 0, .4), 0 16px 32px -10px rgba(0, 0, 0, .66),
-              inset 0 1px 0 rgba(255, 226, 186, .16);
+  border-radius: 12px;
+  border: 1px solid #eee0cf;
+  background: #fbf7f1;
+  /* 只有两层：一层贴地的 1px、一层散开的 24px。不要 inset 高光，
+     那是木盒子的光，白卡上出现一条亮线会脏。 */
+  box-shadow: 0 1px 2px rgba(64, 38, 16, .10), 0 8px 24px rgba(64, 38, 16, .16);
   overflow-y: auto; overflow-x: hidden;
   /* 竖滑要有惯性；overscroll 锁住，别把整页带着弹。
      **不要 scroll-snap**：实测滚到底再松手，snap 会把位置吸回第一张
@@ -1137,58 +1143,56 @@ img { display: block; }
 }
 
 /* 一张卡：头像在上、名字在下，竖排。
-   「选中」用三件事说 —— 往右抬 2px、底色亮一档、头像描暖色环。
-   只描边不抬，八个卡就还是一列扁平的方块。 */
+   「选中」只做两件事 —— 头像描微博橙的环、名字变橙加粗，外加一层 --brand-soft 底。
+   **不再往右挪 2px**（2.64 那版在深色卡上靠位移找存在感）：白卡上底色已经够明显，
+   位移只会让整列看着没对齐。 */
 .fqc-r {
-  flex: none; width: 56px; padding: 3px 0 2px;
-  display: flex; flex-direction: column; align-items: center; gap: 3px;
-  border: 0; border-radius: 12px; background: transparent; cursor: pointer;
-  color: #f0e4d1; font: inherit;
+  flex: none; width: 52px; padding: 6px 0 5px;
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  border: 0; border-radius: 10px; background: transparent; cursor: pointer;
+  color: #7a6653; font: inherit;
   -webkit-tap-highlight-color: transparent;
-  transition: transform .18s cubic-bezier(.2, .9, .3, 1.25), background .18s ease;
+  transition: background .16s ease, box-shadow .16s ease, transform .16s cubic-bezier(.2, .9, .3, 1.25);
 }
-.fqc-r:active { transform: scale(.93); transition-duration: .1s; }
-.fqc-r.on { background: rgba(255, 214, 154, .1); transform: translateX(2px); }
+.fqc-r:active { transform: scale(.92); transition-duration: .1s; }
+.fqc-r.on { background: #fff0e6; box-shadow: inset 0 0 0 1px #ffe0cd; }
 .fqc-av {
-  width: 42px; height: 42px; border-radius: 12px; overflow: hidden;
+  width: 38px; height: 38px; border-radius: 50%; overflow: hidden;
   display: grid; place-items: center; position: relative;
-  /* 圆角方比正圆更「人物卡」，也给立绘多一点脸的位置 */
-  /* 2.66：底色提亮一档。原来的 #4d3b2a 太沉，阿七的黑发、阿焰的深斗篷
-     整块融进底里，远看像几个空框 —— 用户说的「不显眼」就是这个。 */
-  background: radial-gradient(120% 120% at 50% 12%, #6b5340, #33261c);
-  box-shadow: inset 0 0 0 1px rgba(255, 226, 186, .18);
-  transition: box-shadow .2s ease, transform .2s cubic-bezier(.2, .9, .3, 1.25);
+  /* 五个没立绘的角色底色由 JS 按人给（TONE 表，浅色系）。
+     这里的默认底是给立绘卡用的 —— 浅暖灰，透明底的立绘放上去边缘不脏。 */
+  background: #f3ece1;
+  box-shadow: inset 0 0 0 1px rgba(120, 86, 48, .09);
+  transition: box-shadow .2s ease;
 }
 .fqc-r.on .fqc-av {
-  transform: translateX(1px);
-  box-shadow: inset 0 0 0 1px rgba(255, 226, 186, .18),
-              0 0 0 2px #f0b45f, 0 5px 14px -3px rgba(240, 180, 95, .55);
+  box-shadow: inset 0 0 0 1px rgba(120, 86, 48, .09), 0 0 0 2px #ff8140;
 }
 /* 立绘是**全身像**，源图还是正方形的（360×360 序列帧 / 460×577 立绘）：
    只写 object-fit: cover 等于没裁 —— 正方形源图铺进正方形框，整只小人缩在
-   42px 里，脸只剩几个点。把原点压到头部那一条并放大 1.6 倍，露出来的是脸。 */
+   38px 里，脸只剩几个点。把原点压到头部那一条并放大，露出来的是脸。 */
 .fqc-av img {
   /* 12% 太低了：阿七的立绘头顶几乎贴着画布上沿，从 12% 起裁只剩一坨头发。
-     改成 4% 起、放大 1.5 倍 —— 视野覆盖到画布 0~67%，三个有立绘的都刚好
-     从头顶露到胸口。 */
+     4% 起、放大 1.55 倍（圆形比原来的圆角方多裁四个角，比 1.5 再紧一点）——
+     视野覆盖到画布 0~65%，三个有立绘的都刚好从头顶露到胸口。 */
   width: 100%; height: 100%; object-fit: cover; object-position: 50% 4%;
-  transform: scale(1.5); transform-origin: 50% 4%;
+  transform: scale(1.42); transform-origin: 50% 4%;
 }
 /* 没立绘的五个（小饭 / 柒 / 阿May / 老K / 自定义）用单字顶。
-   底色由 JS 按人给（TONE 表），同色一排像五张图没加载出来。 */
+   底色和字色都由 JS 按人给（TONE 表）—— 浅底深字，像 App 里的字母头像；
+   同色一排会像五张图没加载出来，所以按色相分开。 */
 .fqc-av i {
-  font-style: normal; font-size: 16px; font-weight: 700;
-  color: #f0dcc0; letter-spacing: -.4px; line-height: 1;
-  opacity: .92;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, .45);
+  font-style: normal; font-size: 14px; font-weight: 700;
+  letter-spacing: -.2px; line-height: 1;
 }
-.fqc-av i.long { font-size: 12px; letter-spacing: -.3px; }
+.fqc-av i.long { font-size: 11px; letter-spacing: -.3px; }
 .fqc-r b {
-  max-width: 100%; font-size: 10.5px; font-weight: 700; line-height: 1.15;
+  max-width: 100%; font-size: 10.5px; font-weight: 600; line-height: 1.15;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-  letter-spacing: .2px;
+  letter-spacing: .2px; color: #7d6a57;
 }
-.fqc-r.on b { color: #ffd79a; font-weight: 800; }
+.fqc-r.on b { color: #e2683a; font-weight: 800; }
+
 /* 逐张入场，延迟按序号给（--i 由 paintRoles 写在 style 上）。
    一起出现就是一块砖落地；从上往下依次铺开才像「抽出来一排给你看」。
    backwards 让延迟期间停在起始状态，不会先闪一下再动。 */
