@@ -286,14 +286,17 @@
      一排五个同色方块 + 大粗字，看起来就是五张图没加载出来；各自给一个暖色底，
      一排才像五个人。色相都压在暖区（20°~45°），不破坏整个小窗的调子；
      只有「自定义」给冷灰紫 —— 它不是一个人，是个入口。 */
+  /* 2.66：整排提亮一档，和立绘卡的 radial-gradient 对齐。
+     原来这几档底色最深到 #2a2b14，手机亮度一半时单字像浮在黑洞里。
+     区分仍然靠**色相**（暖 / 砖红 / 土黄 / 橄榄 / 冷紫），不靠明度。 */
   var TONE = {
-    xiaofan: 'linear-gradient(150deg, #57432c, #382b1c)',
-    qi: 'linear-gradient(150deg, #5b3331, #371f1e)',
-    may: 'linear-gradient(150deg, #58451f, #392b14)',
-    k: 'linear-gradient(150deg, #43431f, #2a2b14)',
-    custom: 'linear-gradient(150deg, #403851, #292534)'
+    xiaofan: 'linear-gradient(150deg, #6e5539, #3f3020)',
+    qi: 'linear-gradient(150deg, #734140, #412625)',
+    may: 'linear-gradient(150deg, #705827, #40311a)',
+    k: 'linear-gradient(150deg, #575727, #31321a)',
+    custom: 'linear-gradient(150deg, #524868, #302c3d)'
   };
-  var TONE_DEF = 'linear-gradient(150deg, #4b3a28, #2c2117)';
+  var TONE_DEF = 'linear-gradient(150deg, #5e4932, #33261b)';
 
   /* 头像直接用 ART 表里的图，不再单开一套小图 ——
      换立绘时头像跟着换，不会出现「条里是旧脸、窗口里是新脸」。 */
@@ -1270,6 +1273,7 @@
     try { S.mute = localStorage.getItem(MUTE_KEY) === '1'; } catch (e) {}
     el.classList.add('on');
     el.classList.toggle('mute', S.mute);
+    paintMute();
     /* 小窗是复用的：上次可能还是别人的脸。开场那一帧先按当前角色换掉，
        免得先闪一下小饭再变阿七。 */
     if (chefEl) chefEl.setAttribute('data-art', S.art);
@@ -1362,13 +1366,26 @@
     fire('tap');
   }
 
+  /* 静音状态只体现在**按钮**上：变色 + 换 title（2.66）。
+     以前还顺带把人物做成半透明，用户以为形象坏了，连报两次「太透了」。 */
+  function paintMute() {
+    if (!el) return;
+    var b = el.querySelector('[data-fqc="mute"]');
+    if (!b) return;
+    b.title = S.mute ? '取消静音' : '静音';
+    b.setAttribute('aria-pressed', S.mute ? 'true' : 'false');
+  }
+
   function toggleMute() {
     S.mute = !S.mute;
     try { localStorage.setItem(MUTE_KEY, S.mute ? '1' : '0'); } catch (e) {}
     if (el) el.classList.toggle('mute', S.mute);
+    paintMute();
     if (S.mute) {
       hush();
-      setSt('静音·还在看', 'muted');
+      /* 底栏只有 40px 左右，6 个字会被截成「静音·还…」—— 状态栏本来就窄，
+         这里说「静音中」就够，反正按钮已经变橙了。 */
+      setSt('静音中', 'muted');
       bubble('不出声了，有事还弹字。', '', 2200);
       setSee('');
     } else {

@@ -1036,6 +1036,11 @@ img { display: block; }
   font: inherit;
 }
 .fqc-ic:active { background: rgba(255, 255, 255, .3); }
+/* 静音中：只有这颗按钮变色。人物永远是正常颜色 —— 见文件末尾那条注释。 */
+#fq-chef.mute .fqc-ic[data-fqc="mute"] {
+  background: rgba(240, 180, 95, .88); color: #241b14;
+  box-shadow: 0 0 0 1px rgba(255, 226, 186, .5);
+}
 /* 「立刻看」：三个按钮里唯一「你说什么它做什么」的那颗，
    给它一点暖色，别和静音/关闭长得一样 —— 那两个是开关，这个是叫人。 */
 .fqc-ic.look {
@@ -1106,8 +1111,8 @@ img { display: block; }
      滚动是兜底，不是常态 —— 一进厨房先扒拉列表找人是负担。 */
   max-height: calc(100vh - 140px);
   border-radius: 16px;
-  border: 1px solid rgba(255, 226, 186, .14);
-  background: linear-gradient(172deg, #2b2118, #17110c);
+  border: 1px solid rgba(255, 226, 186, .22);
+  background: linear-gradient(172deg, #2e2318, #17110c);
   box-shadow: 0 2px 6px rgba(0, 0, 0, .4), 0 16px 32px -10px rgba(0, 0, 0, .66),
               inset 0 1px 0 rgba(255, 226, 186, .16);
   overflow-y: auto; overflow-x: hidden;
@@ -1138,7 +1143,7 @@ img { display: block; }
   flex: none; width: 56px; padding: 3px 0 2px;
   display: flex; flex-direction: column; align-items: center; gap: 3px;
   border: 0; border-radius: 12px; background: transparent; cursor: pointer;
-  color: #e7dac6; font: inherit;
+  color: #f0e4d1; font: inherit;
   -webkit-tap-highlight-color: transparent;
   transition: transform .18s cubic-bezier(.2, .9, .3, 1.25), background .18s ease;
 }
@@ -1148,13 +1153,15 @@ img { display: block; }
   width: 42px; height: 42px; border-radius: 12px; overflow: hidden;
   display: grid; place-items: center; position: relative;
   /* 圆角方比正圆更「人物卡」，也给立绘多一点脸的位置 */
-  background: radial-gradient(120% 120% at 50% 12%, #4d3b2a, #241c15);
-  box-shadow: inset 0 0 0 1px rgba(255, 226, 186, .1);
+  /* 2.66：底色提亮一档。原来的 #4d3b2a 太沉，阿七的黑发、阿焰的深斗篷
+     整块融进底里，远看像几个空框 —— 用户说的「不显眼」就是这个。 */
+  background: radial-gradient(120% 120% at 50% 12%, #6b5340, #33261c);
+  box-shadow: inset 0 0 0 1px rgba(255, 226, 186, .18);
   transition: box-shadow .2s ease, transform .2s cubic-bezier(.2, .9, .3, 1.25);
 }
 .fqc-r.on .fqc-av {
   transform: translateX(1px);
-  box-shadow: inset 0 0 0 1px rgba(255, 226, 186, .1),
+  box-shadow: inset 0 0 0 1px rgba(255, 226, 186, .18),
               0 0 0 2px #f0b45f, 0 5px 14px -3px rgba(240, 180, 95, .55);
 }
 /* 立绘是**全身像**，源图还是正方形的（360×360 序列帧 / 460×577 立绘）：
@@ -1335,7 +1342,15 @@ img { display: block; }
   .fqc-chef[data-art="a7"][class*="a7-"] .fqc-scissor { animation-duration: .01s; }
 }
 
-#fq-chef.mute .fqc-chef { opacity: .58; filter: grayscale(.4) drop-shadow(0 3px 6px rgba(0, 0, 0, .3)); }
+/* 静音**不再动人物透明度**（2.66）。
+   以前是 opacity .58 + 灰度，想着「声音关了人也淡一点」，实际效果是
+   整只小人像一张褪色的贴纸 —— 用户连报两次「形象透明、太透了、不好看」。
+   而且静音是记在 localStorage 里的：点过一次，之后每次进厨房人都是半透明的，
+   用户根本不知道是自己按的。状态该由**按钮**说（底栏那颗变橙色 + 打个斜杠），
+   不该拿形象本身当指示灯。
+   这里**故意一条规则都不留**（没有 `#fq-chef.mute .fqc-chef`）：
+   人物一点外观都不变，连基础那层 drop-shadow 也别碰 —— 写 filter:none
+   会把它一起抹掉，看着又像贴纸。 */
 
 @keyframes fqc-breathe {
   0%, 100% { transform: translateY(0) scale(1); }
