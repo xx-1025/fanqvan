@@ -2918,6 +2918,7 @@ const CHEF_VOICE = {
   xiaofan: { rate: 0.95, pitch: 0.95 },
   a7: { rate: 1.12, pitch: 1.12 },
   jun: { rate: 1.18, pitch: 1.06 },   // 阿骏：跑单的，快、利索
+  yan: { rate: 0.96, pitch: 1.16 },   // 阿焰：小孩装师傅，慢半拍、音调高
   qi: { rate: 0.82, pitch: 0.62 },
   may: { rate: 1.0, pitch: 1.28 },
   k: { rate: 1.16, pitch: 0.8 },
@@ -2930,6 +2931,7 @@ const CHEF_HELLO = {
   xiaofan: function (d) { return d ? d + '是吧，我看着火，有事我出声。' : '我看着火，有事我出声。'; },
   a7: function (d) { return d ? '哎，' + d + '啊？行，火我帮你看着，你忙你的。' : '哎，火我看着，你忙你的。'; },
   jun: function (d) { return d ? '单接了，' + d + '。火我盯着，你快点，凉了就废了。' : '单接了。火我盯着，你快点。'; },
+  yan: function (d) { return d ? d + '。嗯。火我接着了，它要闹，我按住它。' : '火我接着了。你做你的，它要闹，我按住它。'; },
   qi: function (d) { return d ? '做' + d + '。我看着。' : '做吧。我看着。'; },
   may: function (d) { return d ? d + '啊？够唔够料啊。我看着啦，有事先讲。' : '我看着啦，唔好急。'; },
   k: function (d) { return d ? '做' + d + '。火我盯着，你稳住。' : '火我盯着，你稳住。'; },
@@ -2941,6 +2943,7 @@ function chefRole() {
   if (r && r.id === 'custom' && r.name) return { id: 'custom', name: r.name };
   if (r && r.id === 'a7') return { id: 'a7', name: '阿七' };
   if (r && r.id === 'jun') return { id: 'jun', name: '阿骏' };
+  if (r && r.id === 'yan') return { id: 'yan', name: '阿焰' };
   if (r && r.id === 'qi') return { id: 'qi', name: '柒' };
   if (r && r.id === 'may') return { id: 'may', name: '阿May' };
   if (r && r.id === 'k') return { id: 'k', name: '老K' };
@@ -4090,7 +4093,7 @@ function frameCardHtml() {
   '</div>';
 }
 
-/* 六个角色 + 自定义。文案只留这一份 ——
+/* 七个角色 + 自定义。文案只留这一份 ——
    编辑资料里的卡片、做饭模式小窗的换人条都从这里取。
    加一个人只改这里 + server.js 的 PERSONA/ROLE_IDS，别在第二个地方再抄一遍名字。 */
 const COOK_ROLES = [
@@ -4100,6 +4103,8 @@ const COOK_ROLES = [
     '岛上开理发店。看什么都是手感，什么都能拿剪头发打比方，逗完你一定给个动作。'],
   ['jun', '阿骏', '外卖骑手',
     '一天跑几十单。不管炒糖色，只看出餐快不快、打包稳不稳、送到还热不热。点一下他会动。'],
+  ['yan', '阿焰', '焰术师',
+    '一辈子只跟火打交道。看你做饭不看菜，只看那团火听不听话——火贼了、火虚了，他先怪火。点一下他会放火。'],
   ['qi', '柒', '刺客',
     '不管你做什么菜，管你这个人行不行。「像你这样的人，不适合拿刀。」'],
   ['may', '阿May', '广州阿姨',
@@ -4111,11 +4116,11 @@ const COOK_ROLES = [
 ];
 
 /* 换人条里没有立绘的角色用这个字当头像 —— 取名字首字会得到「阿」，
-   六个人里三个叫阿，等于没区分。 */
-const ROLE_SHORT = { xiaofan: '饭', a7: '七', jun: '骏', qi: '柒', may: 'May', k: 'K', custom: '我' };
+   七个人里四个叫阿，等于没区分。 */
+const ROLE_SHORT = { xiaofan: '饭', a7: '七', jun: '骏', yan: '焰', qi: '柒', may: 'May', k: 'K', custom: '我' };
 
 /* 有自己形象的只有这两个，其余先借小饭的身子 */
-function roleArt(id) { return id === 'a7' || id === 'jun' ? id : ''; }
+function roleArt(id) { return id === 'a7' || id === 'jun' || id === 'yan' ? id : ''; }
 
 /* 给小窗换人条：只传它要的三样（id / 名字 / 用哪套头图）。
    它在自己的 ART 表里按 art 取图，这边不拼 URL，版本号不会两边漂。 */
@@ -4123,7 +4128,7 @@ function cookRoleChoices() {
   const list = COOK_ROLES.map(function (c) {
     return { id: c[0], name: c[1], short: ROLE_SHORT[c[0]] || '', art: roleArt(c[0]) };
   });
-  /* 正用着自定义角色时补一个进条子 —— 不补的话六个人里没有一个亮着，
+  /* 正用着自定义角色时补一个进条子 —— 不补的话七个人里没有一个亮着，
      用户会以为「当前没人」，其实是他在用自己写的那个。 */
   const cur = chefRole();
   if (cur.id === 'custom') {

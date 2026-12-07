@@ -1049,25 +1049,35 @@ img { display: block; }
 .fqc-ic.who { font-size: 12px; font-weight: 800; line-height: 1; }
 .fqc-ic.who.on { background: rgba(240, 180, 95, .32); color: #ffd79a; }
 
-/* 换人条：从窗口上沿翻出来的一条横滑带。
-   不做全屏抽屉 —— 厨房里最贵的是「能看见锅」的那块屏幕，
-   为换个人挡住半口锅，换完还得等它收回去。
-   **抬 104px**：角色是站在窗沿上的，身子探出窗口一截，
-   贴着窗口上沿翻出来正好糊在他脸上。抬过他的头顶，条子归条子、人归人。
-   横向能滑：六个角色放不下一行，手指划一下比翻两页快。 */
+/* 换人条：一条横滑带，挂在**窗口正下方**。
+   为什么不放上面（2.62 的位置）：上面先是人像的头（角色站在窗沿上，身子探出
+   窗口一百来像素），再往上是气泡的位置。条子放上面，先糊脸，再被一句
+   「该翻面了」整个盖住 —— 这是用户实际遇到的「被聊天框挡住」。
+   窗口底边离屏幕底还留着 96px，下面这条路本来就是空的：不碰脸、不碰气泡，
+   而且离拇指最近。窗口被拖到贴着底部时，才改用 .above 翻到人像头顶上方。
+   z-index 压在气泡之上：万一危险提醒抢话（那一条允许突破静音），条子也不能被盖。 */
 .fqc-roles {
-  position: absolute; left: 0; right: 0; bottom: calc(100% + 104px);
+  position: absolute; right: 0; left: auto;
+  top: calc(100% + 8px);
+  /* 宽度跟着内容走，往左长 —— 六个角色一行放得下，不用横滑也能看全。
+     手机窄到 320 时收到屏幕内，宁可滑也不要顶出视口。 */
+  width: max-content; max-width: min(344px, calc(100vw - 20px));
+  z-index: 3;
   display: none; gap: 2px; padding: 6px 5px;
   border-radius: 12px; border: 1px solid #3c3025;
   background: rgba(20, 15, 11, .95);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, .45);
   overflow-x: auto; overflow-y: hidden;
   touch-action: pan-x;
   scrollbar-width: none;
 }
 .fqc-roles::-webkit-scrollbar { display: none; }
 .fqc-roles.on { display: flex; }
-/* 窗口被拖到屏幕顶部时，条子改从下沿翻出去，否则长到屏幕外 */
-.fqc-roles.below { bottom: auto; top: calc(100% + 8px); }
+/* 备用位：窗口贴在屏幕底部、下面塞不下时，翻到人像头顶更上方。
+   104px 是「越过人像身高再留一点」，2.62 实测的距离，改形象高度要跟着改。 */
+.fqc-roles.above {
+  top: auto; bottom: calc(100% + 104px);
+}
 .fqc-r {
   flex: none; width: 45px; padding: 2px 0 3px;
   display: flex; flex-direction: column; align-items: center; gap: 3px;
@@ -1141,6 +1151,14 @@ img { display: block; }
   height: calc(var(--chef-h) * 1.12);
   margin-bottom: -6px;
   pointer-events: auto; cursor: pointer;   /* 点一下播一遍动作 */
+}
+/* 阿焰：360×360 方画布，人物 bbox 60%×78%（比阿骏矮一截，因为他有个大帽檐，
+   真正长得高的是帽子）。按 --chef-h 显示会明显偏小，给 1.28 倍；
+   图底有 9% 留白，margin-bottom 吃掉它，脚才踩在窗沿上。 */
+.fqc-chef[data-art="yan"] {
+  height: calc(var(--chef-h) * 1.28);
+  margin-bottom: -12px;
+  pointer-events: auto; cursor: pointer;   /* 点一下放一遍火焰 */
 }
 .fqc-chef[data-st="think"] { animation: fqc-think 1.5s ease-in-out infinite; }
 .fqc-chef[data-st="talk"] { animation: fqc-talk .46s ease-in-out infinite; }

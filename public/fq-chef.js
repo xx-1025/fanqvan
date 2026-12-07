@@ -73,6 +73,12 @@
   /* 换人的三个状态：名单、当前选中、选完交回给谁。
      名单由 app.js 给 —— 角色存在账号上，这个文件不该知道有几个人、各叫什么。 */
   var roleItems = [], roleCur = '', roleCb = null;
+  /* 条子开着的时候，**不许冒新气泡**。
+     上一版只在打开那一刻 remove('on')，看着像是清干净了；
+     可小窗每几秒还会自己开口（「该翻面了」），一句气泡就压回条子上，
+     条子在下面、气泡在上面，正好把六个名字盖住 —— 用户说的「被聊天框挡住」就是这一下。
+     所以不是「打开时收一次」，而是「开着的时候一直闭嘴」。 */
+  var rolesOpen = false;
   /* 阿骏的序列帧播放状态。只有点人像才启动，播完自动回静止帧。
      seqT 是下一帧的定时器，close 时必须清掉，否则小窗关了还在后台换 src。 */
   var seqT = 0, seqPlaying = false, seqIdx = 0;
@@ -299,19 +305,30 @@
   function toggleRoles(force) {
     if (!rolesEl) return;
     var on = typeof force === 'boolean' ? force : !rolesEl.classList.contains('on');
+    rolesOpen = on;
     if (on) {
       paintRoles();
       /* 选人的时候把嘴闭上、气泡收掉：条子要占位置，压着半句话也读不清。
          不 hush 的话声音还在说，用户会以为「换了人他还在念旧台词」。 */
       hush();
+      if (bubT) { clearTimeout(bubT); bubT = 0; }
       if (bubEl) bubEl.classList.remove('on');
     }
-    /* 窗口可能被拖到屏幕顶上，条子从上面翻会翻到屏幕外 ——
-       上面没位置就改从下沿翻（CSS 的 .below）。
-       176 = 条子高度 + 人像身高 + 两道 8px 间隙。 */
+    /* 条子放哪：**窗口正下方**，不放上面。
+       上面是人像的头 —— 角色站在窗沿上，身子探出窗口 102px，贴着上沿翻出来
+       正好糊在他脸上；再往上就是气泡的位置，一开口就盖住条子。
+       下面是空的（窗口底边离屏幕底还留 96px），拇指够得着，也不碰脸。
+       窗口被拖到贴近底部、下面放不下时，才翻到人像头顶更高处（.above）。 */
     if (on && win) {
       var r = win.getBoundingClientRect();
-      rolesEl.classList.toggle('below', r.top < 176);
+      var vh = window.innerHeight || 640;
+      var stripH = rolesEl.offsetHeight || 54;
+      var belowRoom = vh - r.bottom;
+      var aboveRoom = r.top;
+      /* 两边都塞不下（窗口被拖到屏幕正中、屏幕又矮）时仍然选下面 ——
+         宁可压住一点步骤文字，也不要翻到人像头上糊脸。 */
+      var goAbove = belowRoom < stripH + 16 && aboveRoom >= stripH + 112;
+      rolesEl.classList.toggle('above', goAbove);
     }
     rolesEl.classList.toggle('on', on);
     var w = el && el.querySelector('[data-fqc="who"]');
@@ -499,6 +516,17 @@
        显示高度按 --chef-h 给，靠 CSS 把底边留白抵掉，脚才踩在窗沿上。 */
     jun: {
       base: '/assets/chef/jun/f_', v: 1, seq: 121, fps: 8,
+      idle: '000',
+      pose: { idle: '000', think: '000', talk: '000', greet: '000', notice: '000', danger: '000' }
+    },
+    /* 阿焰 = 同一套序列帧机制，另一段视频（tools/wiz_cutout.mjs 抠的）。
+       这一只的难点不是动作，是**背景几乎是白色、人物几乎是全深色**：
+       上一个男孩靠「暖色 vs 中性灰」分人，他反过来了，
+       所以要按「中性灰 + 够亮 + 接近背景色」三重判据才分得开。
+       121 帧里有两段会甩出一整圈火环（011~022、087~098），
+       环会顶到画布左右边缘 —— 显示时别裁切，容器留够宽。 */
+    yan: {
+      base: '/assets/chef/yan/f_', v: 1, seq: 121, fps: 8,
       idle: '000',
       pose: { idle: '000', think: '000', talk: '000', greet: '000', notice: '000', danger: '000' }
     }
@@ -793,6 +821,9 @@
 
   function bubble(text, level, ms) {
     if (!bubEl || !text) return;
+    /* 换人条开着就别说话：条子在人像下面，气泡在人像上面，
+       两个都在窗口这一块里抢地方。危险提醒例外 —— 那一条比选人重要。 */
+    if (rolesOpen && level !== 'danger') return;
     if (typeT) { clearInterval(typeT); typeT = 0; }
     var lv = (level === 'danger' || level === 'notice' || level === 'tip') ? level : '';
     /* 先按整句量：宽度定死、最小高度定死，逐字填的时候盒子不动 */
