@@ -4124,9 +4124,13 @@ function roleArt(id) { return id === 'a7' || id === 'jun' || id === 'yan' ? id :
 
 /* 给小窗换人条：只传它要的三样（id / 名字 / 用哪套头图）。
    它在自己的 ART 表里按 art 取图，这边不拼 URL，版本号不会两边漂。 */
+/* 小窗条子里一卡只有 46px 宽，「自己写一个」五个字挤不下也看不清 ——
+   卡上只给两个字的称呼，点进编辑资料才是全名。 */
+const DECK_NAME = { custom: '自定' };
+
 function cookRoleChoices() {
   const list = COOK_ROLES.map(function (c) {
-    return { id: c[0], name: c[1], short: ROLE_SHORT[c[0]] || '', art: roleArt(c[0]) };
+    return { id: c[0], name: DECK_NAME[c[0]] || c[1], short: ROLE_SHORT[c[0]] || '', art: roleArt(c[0]) };
   });
   /* 正用着自定义角色时补一个进条子 —— 不补的话七个人里没有一个亮着，
      用户会以为「当前没人」，其实是他在用自己写的那个。 */

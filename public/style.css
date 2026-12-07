@@ -1044,59 +1044,180 @@ img { display: block; }
   box-shadow: inset 0 0 0 1px rgba(240, 180, 95, .35);
 }
 .fqc-ic.look:active { background: rgba(240, 180, 95, .5); }
-/* 「换」：五个按钮里唯一会打开一层东西的，用汉字不用图标 ——
-   22px 画两个小人 / 两条箭头，一米外全是灰点，一个字最快认出来。 */
-.fqc-ic.who { font-size: 12px; font-weight: 800; line-height: 1; }
-.fqc-ic.who.on { background: rgba(240, 180, 95, .32); color: #ffd79a; }
+/* 「换」不再是字，是**当前这个人**：一颗小头像 + 角上一个下拉尖。
+   一个字只说明「此处有功能」；一颗脸说明的是「现在陪你的是谁」，顺带还能点。
+   前者是按钮，后者是身份 —— 这是底栏里最该像产品的一颗。 */
+.fqc-ic.who {
+  width: 26px; height: 24px; padding: 0; position: relative;
+  background: transparent; overflow: visible;
+}
+.fqc-whoface {
+  width: 22px; height: 22px; border-radius: 50%; overflow: hidden;
+  display: grid; place-items: center;
+  background: radial-gradient(120% 120% at 50% 20%, #3d3024, #241b14);
+  box-shadow: inset 0 0 0 1px rgba(255, 226, 186, .24);
+  transition: box-shadow .2s ease, transform .16s ease;
+}
+.fqc-whoface img {
+  width: 100%; height: 100%; object-fit: cover; object-position: 50% 12%;
+  transform: scale(1.7); transform-origin: 50% 12%;
+}
+.fqc-whoface i {
+  font-style: normal; font-size: 11px; font-weight: 800;
+  color: #f0dcc2; line-height: 1;
+}
+/* 按下去只有头像缩，不是整颗按钮变白 —— 变白是「开关」，这里是「翻看」 */
+.fqc-ic.who:active { background: transparent; }
+.fqc-ic.who:active .fqc-whoface { transform: scale(.9); }
+.fqc-ic.who.on .fqc-whoface {
+  box-shadow: inset 0 0 0 1px rgba(255, 226, 186, .24), 0 0 0 1.5px #f0b45f;
+}
+/* 下拉尖：9px 小圆当底，9px 里裸三角会糊成一团；打开时翻 180° */
+.fqc-caret {
+  position: absolute; right: -3px; bottom: 0;
+  width: 9px; height: 9px; border-radius: 50%;
+  background: #1a130d; box-shadow: 0 0 0 1px rgba(255, 226, 186, .18);
+  color: #ffd79a; display: grid; place-items: center;
+  transition: transform .22s cubic-bezier(.2, .9, .3, 1.3);
+}
+.fqc-caret::before {
+  content: ''; margin-top: -1px;
+  border-left: 3px solid transparent; border-right: 3px solid transparent;
+  border-top: 3.5px solid currentColor;
+}
+.fqc-ic.who.on .fqc-caret { transform: rotate(180deg); }
 
-/* 换人条：一条横滑带，挂在**窗口正下方**。
+/* 换人：一排「人物卡」，挂在**窗口正下方**。
    为什么不放上面（2.62 的位置）：上面先是人像的头（角色站在窗沿上，身子探出
    窗口一百来像素），再往上是气泡的位置。条子放上面，先糊脸，再被一句
    「该翻面了」整个盖住 —— 这是用户实际遇到的「被聊天框挡住」。
    窗口底边离屏幕底还留着 96px，下面这条路本来就是空的：不碰脸、不碰气泡，
    而且离拇指最近。窗口被拖到贴着底部时，才改用 .above 翻到人像头顶上方。
+
+   为什么不只是「圆头像 + 小字」（2.64 之前的样子）：八个圆点并排，两个有真图、
+   六个是单个汉字，密度参差不齐，看着像调试用的单选组。卡片有底、有边、有高矮差，
+   即使只有一个人有立绘，整排也是齐的。
    z-index 压在气泡之上：万一危险提醒抢话（那一条允许突破静音），条子也不能被盖。 */
 .fqc-roles {
   position: absolute; right: 0; left: auto;
-  top: calc(100% + 8px);
-  /* 宽度跟着内容走，往左长 —— 六个角色一行放得下，不用横滑也能看全。
-     手机窄到 320 时收到屏幕内，宁可滑也不要顶出视口。 */
-  width: max-content; max-width: min(344px, calc(100vw - 20px));
+  top: calc(100% + 10px);
+  /* 宽度跟着内容走，往左长。八个卡在 390 宽里放不下六个半，剩下的靠横滑 ——
+     这是有意的：硬塞成 38px 的小方块，脸就只剩一颗痘。 */
+  width: max-content; max-width: calc(100vw - 16px);
   z-index: 3;
-  display: none; gap: 2px; padding: 6px 5px;
-  border-radius: 12px; border: 1px solid #3c3025;
-  background: rgba(20, 15, 11, .95);
-  box-shadow: 0 10px 24px rgba(0, 0, 0, .45);
+  /* gap 2 / 卡 42：八个正好在 390 里排满一行不用滑 —— 上一版 46px 时
+     第八张只露半个字，看着像被裁坏了。 */
+  display: flex; gap: 2px; padding: 6px 6px 5px;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 226, 186, .13);
+  background: linear-gradient(168deg, rgba(41, 31, 23, .97), rgba(19, 14, 10, .98));
+  box-shadow: 0 2px 6px rgba(0, 0, 0, .42), 0 18px 36px -10px rgba(0, 0, 0, .68),
+              inset 0 1px 0 rgba(255, 226, 186, .15);
+  -webkit-backdrop-filter: blur(20px) saturate(1.15);
+  backdrop-filter: blur(20px) saturate(1.15);
   overflow-x: auto; overflow-y: hidden;
-  touch-action: pan-x;
+  /* 横滑要有惯性、要吸附；overscroll 不锁住会把整页跟着带弹一下 */
+  touch-action: pan-x; overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
   scrollbar-width: none;
+  /* 出场靠 visibility + transform：display 不能过渡，那是「啪」一下的根源。
+     位移只给 6px，不加回弹 —— 厨房里晃一下就够，弹两下像玩具。 */
+  visibility: hidden; opacity: 0;
+  transform: translateY(-6px) scale(.96);
+  transform-origin: 100% 0;
+  transition: opacity .15s ease, transform .15s ease, visibility 0s linear .15s;
 }
 .fqc-roles::-webkit-scrollbar { display: none; }
-.fqc-roles.on { display: flex; }
+.fqc-roles.on {
+  visibility: visible; opacity: 1;
+  transform: translateY(0) scale(1);
+  transition: opacity .2s ease, transform .32s cubic-bezier(.16, 1, .3, 1), visibility 0s;
+}
 /* 备用位：窗口贴在屏幕底部、下面塞不下时，翻到人像头顶更上方。
    104px 是「越过人像身高再留一点」，2.62 实测的距离，改形象高度要跟着改。 */
 .fqc-roles.above {
   top: auto; bottom: calc(100% + 104px);
+  transform-origin: 100% 100%;
 }
+/* 窗口拖到屏幕左边时，右边只剩一百来像素，往左长会出屏幕 —— 改贴左边缘 */
+.fqc-roles.left { right: auto; left: 0; transform-origin: 0 0; }
+.fqc-roles.above.left { transform-origin: 0 100%; }
+
+/* 一张卡：头像 + 名字。「选中」用三件事说 —— 整体抬起、底色亮一档、头像描暖色环。
+   只描边不抬，八个卡就还是一排扁平的方块。 */
 .fqc-r {
-  flex: none; width: 45px; padding: 2px 0 3px;
+  flex: none; width: 42px; padding: 3px 0 2px;
   display: flex; flex-direction: column; align-items: center; gap: 3px;
-  border: 0; border-radius: 9px; background: transparent; cursor: pointer;
-  color: #efe4d4; font: inherit;
+  border: 0; border-radius: 12px; background: transparent; cursor: pointer;
+  color: #e7dac6; font: inherit;
+  scroll-snap-align: center;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform .18s cubic-bezier(.2, .9, .3, 1.25), background .18s ease;
 }
-.fqc-r:active { background: rgba(255, 255, 255, .12); }
+.fqc-r:active { transform: scale(.93); transition-duration: .1s; }
+.fqc-r.on { background: rgba(255, 214, 154, .1); transform: translateY(-2px); }
 .fqc-av {
-  width: 34px; height: 34px; border-radius: 50%; overflow: hidden;
-  display: grid; place-items: center;
-  background: #33291f; box-shadow: inset 0 0 0 1px #4a3c2d;
+  width: 36px; height: 36px; border-radius: 10px; overflow: hidden;
+  display: grid; place-items: center; position: relative;
+  /* 圆角方比正圆更「人物卡」，也给立绘多一点脸的位置 */
+  background: radial-gradient(120% 120% at 50% 12%, #4d3b2a, #241c15);
+  box-shadow: inset 0 0 0 1px rgba(255, 226, 186, .1);
+  transition: box-shadow .2s ease, transform .2s cubic-bezier(.2, .9, .3, 1.25);
 }
-/* 立绘是全身像，圆形里只留到胸口：object-position 往上压，
-   不然 34px 里只剩一双脚，谁也认不出是谁。 */
-.fqc-av img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 8%; }
-.fqc-av i { font-style: normal; font-size: 15px; font-weight: 800; color: #f0dcc2; }
-.fqc-r b { font-size: 10.5px; font-weight: 800; line-height: 1.1; white-space: nowrap; }
-.fqc-r.on .fqc-av { box-shadow: 0 0 0 2px #f0b45f; }
-.fqc-r.on b { color: #ffd79a; }
+.fqc-r.on .fqc-av {
+  transform: translateY(-1px);
+  box-shadow: inset 0 0 0 1px rgba(255, 226, 186, .1),
+              0 0 0 2px #f0b45f, 0 5px 14px -3px rgba(240, 180, 95, .55);
+}
+/* 立绘是**全身像**，源图还是正方形的（360×360 序列帧 / 460×577 立绘）：
+   只写 object-fit: cover 等于没裁 —— 正方形源图铺进正方形框，整只小人缩在
+   38px 里，脸只剩几个点。之前 34px 圆里看到的其实是「一整个人」，所以像贴纸。
+   现在把原点压到头部那一条并放大 1.6 倍，露出来的是脸。 */
+.fqc-av img {
+  width: 100%; height: 100%; object-fit: cover; object-position: 50% 12%;
+  transform: scale(1.6); transform-origin: 50% 12%;
+}
+/* 没立绘的四个（小饭 / 柒 / 阿May / 老K / 自定义）用单字顶。
+   17px 800 在 38px 框里是「喊」，一排四个喊起来整条就廉价了；
+   15px + 柔一档的色，才像正式的字母头像（Notion / 通讯录那种）。 */
+.fqc-av i {
+  font-style: normal; font-size: 14px; font-weight: 700;
+  color: #f0dcc0; letter-spacing: -.4px; line-height: 1;
+  opacity: .92;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, .45);
+}
+.fqc-av i.long { font-size: 11px; letter-spacing: -.3px; }
+.fqc-r b {
+  max-width: 100%; font-size: 10.5px; font-weight: 700; line-height: 1.15;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  letter-spacing: .2px;
+}
+.fqc-r.on b { color: #ffd79a; font-weight: 800; }
+/* 逐张入场，延迟按序号给（--i 由 paintRoles 写在 style 上）。
+   一起出现就是一块砖落地；依次铺开才像「抽出来给你看」。
+   backwards 让延迟期间停在起始状态，不会先闪一下再动。 */
+.fqc-roles.on .fqc-r {
+  animation: fqcCardIn .3s cubic-bezier(.16, 1, .3, 1) backwards;
+  animation-delay: calc(var(--i, 0) * 20ms);
+}
+@keyframes fqcCardIn {
+  from { opacity: 0; transform: translateY(8px) scale(.88); }
+  to { opacity: 1; transform: none; }
+}
+
+/* 换完人，立绘弹一下。
+   不弹的话：图换了、声音换了、开场白也说了，但眼睛看到的只是「换了一张 PNG」，
+   少了那一下，用户会怀疑是不是真换了。
+   特异性必须压过下面 `.fqc-chef[data-st="talk"]`（同权重、它写在后面）——
+   换完人是**立刻开口**的，不压过去这个弹动一次也播不出来。 */
+.fqc-chef.pop,
+.fqc-chef[data-st].pop { animation: fqcChefPop .44s cubic-bezier(.2, .9, .3, 1.2); }
+@keyframes fqcChefPop {
+  0% { transform: scale(1) translateY(0); }
+  26% { transform: scale(1.07) translateY(-3px); }
+  62% { transform: scale(.985) translateY(0); }
+  100% { transform: scale(1) translateY(0); }
+}
 
 /* 延迟：窗口下沿一个小数。
    慢的时候变暖色 —— 「是网慢还是镜头看不清」这个问题，

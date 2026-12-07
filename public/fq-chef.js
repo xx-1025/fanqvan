@@ -134,9 +134,11 @@
                两件事都要有：前者省电省帧，后者是「我说了算」的那个按钮。 */
             '<button class="fqc-ic look" data-fqc="look" title="立刻看一眼">' + iconEye() + '</button>' +
             /* 换人：做饭到一半想换个说话的，不该被赶回「编辑资料」。
-               用汉字「换」而不是图标 —— 灶台边一米外，两个小人叠在一起
-               和两条箭头都认不出来，一个字最快。 */
-            '<button class="fqc-ic who" data-fqc="who" title="换个人陪你" hidden>换</button>' +
+               2.64 起这里不再是「换」字，而是**当前这个人**的小头像 + 一个下拉尖：
+               一个字只说明「此处有功能」，一颗脸说明的是「现在陪你的是谁」，
+               顺带还能点。前者是按钮，后者是身份 —— 这是这一排里最该像产品的地方。 */
+            '<button class="fqc-ic who" data-fqc="who" title="换个人陪你" hidden>' +
+              '<span class="fqc-whoface"></span><span class="fqc-caret"></span></button>' +
             '<button class="fqc-ic" data-fqc="mute" title="静音">' + iconMute() + '</button>' +
             '<button class="fqc-ic" data-fqc="off" title="不让它看">' + iconOff() + '</button>' +
           '</div>' +
@@ -273,6 +275,19 @@
     });
   }
 
+  /* 没有立绘的角色用「字母头像」顶上（小饭 / 柒 / 阿May / 老K / 自定义）。
+     一排五个同色方块 + 大粗字，看起来就是五张图没加载出来；各自给一个暖色底，
+     一排才像五个人。色相都压在暖区（20°~45°），不破坏整个小窗的调子；
+     只有「自定义」给冷灰紫 —— 它不是一个人，是个入口。 */
+  var TONE = {
+    xiaofan: 'linear-gradient(150deg, #57432c, #382b1c)',
+    qi: 'linear-gradient(150deg, #5b3331, #371f1e)',
+    may: 'linear-gradient(150deg, #58451f, #392b14)',
+    k: 'linear-gradient(150deg, #43431f, #2a2b14)',
+    custom: 'linear-gradient(150deg, #403851, #292534)'
+  };
+  var TONE_DEF = 'linear-gradient(150deg, #4b3a28, #2c2117)';
+
   /* 头像直接用 ART 表里的图，不再单开一套小图 ——
      换立绘时头像跟着换，不会出现「条里是旧脸、窗口里是新脸」。 */
   function faceOf(r) {
@@ -288,18 +303,41 @@
     for (var i = 0; i < roleItems.length; i++) {
       var r = roleItems[i] || {};
       var face = faceOf(r);
+      var sh = String(r.short || String(r.name || '?').slice(0, 1));
       var av = face
         ? '<img src="' + face + '" alt="">'
-        : '<i>' + escHtml(r.short || String(r.name || '?').slice(0, 1)) + '</i>';
+        : '<i' + (sh.length > 1 ? ' class="long"' : '') + '>' + escHtml(sh) + '</i>';
+      var bg = face ? '' : ' style="background:' + (TONE[r.id] || TONE_DEF) + '"';
+      /* --i 是逐张入场的延迟序号，写在这儿是为了「第几张」只有一处来源：
+         按数组顺序，从右往左依次铺开。 */
       h += '<button class="fqc-r' + (r.id === roleCur ? ' on' : '') + '" data-fqc="role"' +
-        ' data-rid="' + escHtml(r.id) + '" title="' + escHtml(r.name) + '">' +
-        '<span class="fqc-av">' + av + '</span>' +
+        ' data-rid="' + escHtml(r.id) + '" style="--i:' + i + '" title="' + escHtml(r.name) + '">' +
+        '<span class="fqc-av"' + bg + '>' + av + '</span>' +
         '<b>' + escHtml(r.name) + '</b></button>';
     }
     rolesEl.innerHTML = h;
     /* 只有一个人就别给「换」——点了只会看到自己 */
     var who = el && el.querySelector('[data-fqc="who"]');
     if (who) who.hidden = roleItems.length < 2;
+    paintWho();
+  }
+
+  /* 底栏那颗：当前角色的小头像。
+     没有立绘的角色（柒 / 阿May / 老K / 自定义）用名单里的单字顶上，
+     形状和真头像一样是圆的 —— 一排里只有一颗是字，比一颗是空洞好。 */
+  function paintWho() {
+    var box = el && el.querySelector('.fqc-whoface');
+    if (!box) return;
+    var r = null;
+    for (var i = 0; i < roleItems.length; i++) {
+      if (roleItems[i] && roleItems[i].id === roleCur) { r = roleItems[i]; break; }
+    }
+    var face = faceOf(r);
+    box.style.background = face ? '' : (TONE[(r && r.id) || ''] || TONE_DEF);
+    var sh = String((r && (r.short || String(r.name || '').slice(0, 1))) || '饭');
+    box.innerHTML = face
+      ? '<img src="' + face + '" alt="">'
+      : '<i' + (sh.length > 1 ? ' class="long"' : '') + '>' + escHtml(sh) + '</i>';
   }
 
   function toggleRoles(force) {
@@ -329,20 +367,39 @@
          宁可压住一点步骤文字，也不要翻到人像头上糊脸。 */
       var goAbove = belowRoom < stripH + 16 && aboveRoom >= stripH + 112;
       rolesEl.classList.toggle('above', goAbove);
+      /* 条子是按窗口**右边缘**对齐、往左长的。窗口被拖到屏幕左边时，
+         右边缘只剩一百来像素，条子就往屏幕外长出去 —— 换成贴左边缘。
+         量的是 offsetWidth（visibility 隐藏时也有布局），不用等 .on。 */
+      var dw = rolesEl.offsetWidth || 344;
+      var offLeft = r.right - dw < 6;
+      rolesEl.classList.toggle('left', offLeft);
     }
     rolesEl.classList.toggle('on', on);
     var w = el && el.querySelector('[data-fqc="who"]');
     if (w) w.classList.toggle('on', on);
+    /* 打开时把当前那个人滚到条子中间：八个卡在 390 宽里放不下，
+       不定位的话每次都得自己横滑去找「现在我选的是谁」。
+       等 .on 生效、布局算完再量（visibility 隐藏时也有布局，但宽度要算过一遍）。 */
+    if (on) {
+      requestAnimationFrame(function () {
+        if (!rolesEl || !rolesEl.classList.contains('on')) return;
+        var c = rolesEl.querySelector('.fqc-r.on');
+        if (!c) return;
+        var t = c.offsetLeft - (rolesEl.clientWidth - c.offsetWidth) / 2;
+        rolesEl.scrollLeft = Math.max(0, Math.min(t, rolesEl.scrollWidth - rolesEl.clientWidth));
+      });
+    }
   }
 
   function pickRole(id) {
     if (!id) return;
     if (id === roleCur) { toggleRoles(false); return; }
-    /* 先把自己的选中态改掉再回调：保存要一次网络往返，
-       这几百毫秒里条子还停在旧的人身上，看着像没点上。 */
+    /* 顺序有讲究：**先收条子，再改选中态、再重画**。
+       反过来的话 innerHTML 一换，新卡在 .on 底下会立刻播一遍入场动画，
+       下一帧又被关掉 —— 一次点按闪两下，就是「不丝滑」的手感来源之一。 */
+    toggleRoles(false);
     roleCur = id;
     paintRoles();
-    toggleRoles(false);
     if (roleCb) { try { roleCb(id); } catch (e) {} }
   }
 
@@ -374,7 +431,19 @@
     S.spokeAt = 0;
     S.hist = [];
     S.stepAt = Date.now();
-    if (chefEl) chefEl.setAttribute('data-art', S.art);
+    if (chefEl) {
+      chefEl.setAttribute('data-art', S.art);
+      /* 换人时弹一下。不弹的话：图换了、声音换了、开场白也说了，
+         但眼睛看到的只是「换了一张 PNG」，会怀疑到底换没换。 */
+      chefEl.classList.remove('pop');
+      void chefEl.offsetWidth;          /* 强制回流，同一个类才播得出第二次 */
+      chefEl.classList.add('pop');
+      /* 按时间摘，不靠 animationend：换完人紧接着就要开口，那一句的
+         fqc-talk 会把这个动画顶掉，animationend 根本不发 —— 类留在这儿，
+         基类 4.6s 的呼吸动画就再也轮不上了。 */
+      if (chefEl._popT) clearTimeout(chefEl._popT);
+      chefEl._popT = setTimeout(function () { chefEl.classList.remove('pop'); }, 520);
+    }
     if (win) win.setAttribute('aria-label', (S.name || '小饭') + '正在看着锅');
     setFrame('idle');
     setSt(S.step ? ('第 ' + (S.step.i + 1) + ' 步') : '盯着', '');
