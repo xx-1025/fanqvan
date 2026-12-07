@@ -1059,8 +1059,8 @@ img { display: block; }
   transition: box-shadow .2s ease, transform .16s ease;
 }
 .fqc-whoface img {
-  width: 100%; height: 100%; object-fit: cover; object-position: 50% 12%;
-  transform: scale(1.7); transform-origin: 50% 12%;
+  width: 100%; height: 100%; object-fit: cover; object-position: 50% 4%;
+  transform: scale(1.6); transform-origin: 50% 4%;
 }
 .fqc-whoface i {
   font-style: normal; font-size: 11px; font-weight: 800;
@@ -1087,77 +1087,65 @@ img { display: block; }
 }
 .fqc-ic.who.on .fqc-caret { transform: rotate(180deg); }
 
-/* 换人：一排「人物卡」，挂在**窗口正下方**。
-   为什么不放上面（2.62 的位置）：上面先是人像的头（角色站在窗沿上，身子探出
-   窗口一百来像素），再往上是气泡的位置。条子放上面，先糊脸，再被一句
-   「该翻面了」整个盖住 —— 这是用户实际遇到的「被聊天框挡住」。
-   窗口底边离屏幕底还留着 96px，下面这条路本来就是空的：不碰脸、不碰气泡，
-   而且离拇指最近。窗口被拖到贴着底部时，才改用 .above 翻到人像头顶上方。
-
-   为什么不只是「圆头像 + 小字」（2.64 之前的样子）：八个圆点并排，两个有真图、
-   六个是单个汉字，密度参差不齐，看着像调试用的单选组。卡片有底、有边、有高矮差，
-   即使只有一个人有立绘，整排也是齐的。
-   z-index 压在气泡之上：万一危险提醒抢话（那一条允许突破静音），条子也不能被盖。 */
+/* 换人：**屏幕左侧一条竖列人物卡**（2.65）。
+   ------------------------------------------------------------
+   2.62 挂窗口上沿 → 糊脸；2.63/2.64 挂窗口下沿 → 要给窗口随时让位，
+   窗口一拖就跟着跑，还得算「上下哪边塞得下」。但换人这件事跟窗口在哪
+   根本没关系 —— 它是「换谁陪我」，属于整个画面。贴屏幕左边，窗口拖到
+   哪儿都不影响，也不压锅中间那块。
+   竖着排而不是横着排：八个卡横排在 390 里只能塞进 42px 一条缝，
+   竖列每张都给得到 42px 头像，还正好落在拇指够得着的左边。
+   **实底、不做毛玻璃**：底下是锅，油花和蒸汽透上来，字和脸都糊。 */
 .fqc-roles {
-  position: absolute; right: 0; left: auto;
-  top: calc(100% + 10px);
-  /* 宽度跟着内容走，往左长。八个卡在 390 宽里放不下六个半，剩下的靠横滑 ——
-     这是有意的：硬塞成 38px 的小方块，脸就只剩一颗痘。 */
-  width: max-content; max-width: calc(100vw - 16px);
-  z-index: 3;
-  /* gap 2 / 卡 42：八个正好在 390 里排满一行不用滑 —— 上一版 46px 时
-     第八张只露半个字，看着像被裁坏了。 */
-  display: flex; gap: 2px; padding: 6px 6px 5px;
+  position: absolute; left: 8px; top: 50%;
+  z-index: 4;
+  display: flex; flex-direction: column; gap: 4px;
+  padding: 7px 6px;
+  width: max-content;
+  /* 留出上下各 70px：全屏 780 时一屏放得下八个，640 的矮屏才滚。
+     滚动是兜底，不是常态 —— 一进厨房先扒拉列表找人是负担。 */
+  max-height: calc(100vh - 140px);
   border-radius: 16px;
-  border: 1px solid rgba(255, 226, 186, .13);
-  background: linear-gradient(168deg, rgba(41, 31, 23, .97), rgba(19, 14, 10, .98));
-  box-shadow: 0 2px 6px rgba(0, 0, 0, .42), 0 18px 36px -10px rgba(0, 0, 0, .68),
-              inset 0 1px 0 rgba(255, 226, 186, .15);
-  -webkit-backdrop-filter: blur(20px) saturate(1.15);
-  backdrop-filter: blur(20px) saturate(1.15);
-  overflow-x: auto; overflow-y: hidden;
-  /* 横滑要有惯性、要吸附；overscroll 不锁住会把整页跟着带弹一下 */
-  touch-action: pan-x; overscroll-behavior-x: contain;
-  scroll-snap-type: x proximity;
+  border: 1px solid rgba(255, 226, 186, .14);
+  background: linear-gradient(172deg, #2b2118, #17110c);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, .4), 0 16px 32px -10px rgba(0, 0, 0, .66),
+              inset 0 1px 0 rgba(255, 226, 186, .16);
+  overflow-y: auto; overflow-x: hidden;
+  /* 竖滑要有惯性；overscroll 锁住，别把整页带着弹。
+     **不要 scroll-snap**：实测滚到底再松手，snap 会把位置吸回第一张
+     （8 张卡高 539、可视 458，滚到底又跳回顶部，像卡住了一样）。 */
+  touch-action: pan-y; overscroll-behavior-y: contain;
   scrollbar-width: none;
+  pointer-events: auto;
   /* 出场靠 visibility + transform：display 不能过渡，那是「啪」一下的根源。
-     位移只给 6px，不加回弹 —— 厨房里晃一下就够，弹两下像玩具。 */
+     收起时往左缩回屏幕外沿，像抽屉被推回去。 */
   visibility: hidden; opacity: 0;
-  transform: translateY(-6px) scale(.96);
-  transform-origin: 100% 0;
-  transition: opacity .15s ease, transform .15s ease, visibility 0s linear .15s;
+  transform: translateY(-50%) translateX(-10px) scale(.97);
+  transform-origin: 0 50%;
+  transition: opacity .14s ease, transform .14s ease, visibility 0s linear .14s;
 }
 .fqc-roles::-webkit-scrollbar { display: none; }
 .fqc-roles.on {
   visibility: visible; opacity: 1;
-  transform: translateY(0) scale(1);
-  transition: opacity .2s ease, transform .32s cubic-bezier(.16, 1, .3, 1), visibility 0s;
+  transform: translateY(-50%) translateX(0) scale(1);
+  transition: opacity .18s ease, transform .3s cubic-bezier(.16, 1, .3, 1), visibility 0s;
 }
-/* 备用位：窗口贴在屏幕底部、下面塞不下时，翻到人像头顶更上方。
-   104px 是「越过人像身高再留一点」，2.62 实测的距离，改形象高度要跟着改。 */
-.fqc-roles.above {
-  top: auto; bottom: calc(100% + 104px);
-  transform-origin: 100% 100%;
-}
-/* 窗口拖到屏幕左边时，右边只剩一百来像素，往左长会出屏幕 —— 改贴左边缘 */
-.fqc-roles.left { right: auto; left: 0; transform-origin: 0 0; }
-.fqc-roles.above.left { transform-origin: 0 100%; }
 
-/* 一张卡：头像 + 名字。「选中」用三件事说 —— 整体抬起、底色亮一档、头像描暖色环。
-   只描边不抬，八个卡就还是一排扁平的方块。 */
+/* 一张卡：头像在上、名字在下，竖排。
+   「选中」用三件事说 —— 往右抬 2px、底色亮一档、头像描暖色环。
+   只描边不抬，八个卡就还是一列扁平的方块。 */
 .fqc-r {
-  flex: none; width: 42px; padding: 3px 0 2px;
+  flex: none; width: 56px; padding: 3px 0 2px;
   display: flex; flex-direction: column; align-items: center; gap: 3px;
   border: 0; border-radius: 12px; background: transparent; cursor: pointer;
   color: #e7dac6; font: inherit;
-  scroll-snap-align: center;
   -webkit-tap-highlight-color: transparent;
   transition: transform .18s cubic-bezier(.2, .9, .3, 1.25), background .18s ease;
 }
 .fqc-r:active { transform: scale(.93); transition-duration: .1s; }
-.fqc-r.on { background: rgba(255, 214, 154, .1); transform: translateY(-2px); }
+.fqc-r.on { background: rgba(255, 214, 154, .1); transform: translateX(2px); }
 .fqc-av {
-  width: 36px; height: 36px; border-radius: 10px; overflow: hidden;
+  width: 42px; height: 42px; border-radius: 12px; overflow: hidden;
   display: grid; place-items: center; position: relative;
   /* 圆角方比正圆更「人物卡」，也给立绘多一点脸的位置 */
   background: radial-gradient(120% 120% at 50% 12%, #4d3b2a, #241c15);
@@ -1165,28 +1153,29 @@ img { display: block; }
   transition: box-shadow .2s ease, transform .2s cubic-bezier(.2, .9, .3, 1.25);
 }
 .fqc-r.on .fqc-av {
-  transform: translateY(-1px);
+  transform: translateX(1px);
   box-shadow: inset 0 0 0 1px rgba(255, 226, 186, .1),
               0 0 0 2px #f0b45f, 0 5px 14px -3px rgba(240, 180, 95, .55);
 }
 /* 立绘是**全身像**，源图还是正方形的（360×360 序列帧 / 460×577 立绘）：
    只写 object-fit: cover 等于没裁 —— 正方形源图铺进正方形框，整只小人缩在
-   38px 里，脸只剩几个点。之前 34px 圆里看到的其实是「一整个人」，所以像贴纸。
-   现在把原点压到头部那一条并放大 1.6 倍，露出来的是脸。 */
+   42px 里，脸只剩几个点。把原点压到头部那一条并放大 1.6 倍，露出来的是脸。 */
 .fqc-av img {
-  width: 100%; height: 100%; object-fit: cover; object-position: 50% 12%;
-  transform: scale(1.6); transform-origin: 50% 12%;
+  /* 12% 太低了：阿七的立绘头顶几乎贴着画布上沿，从 12% 起裁只剩一坨头发。
+     改成 4% 起、放大 1.5 倍 —— 视野覆盖到画布 0~67%，三个有立绘的都刚好
+     从头顶露到胸口。 */
+  width: 100%; height: 100%; object-fit: cover; object-position: 50% 4%;
+  transform: scale(1.5); transform-origin: 50% 4%;
 }
-/* 没立绘的四个（小饭 / 柒 / 阿May / 老K / 自定义）用单字顶。
-   17px 800 在 38px 框里是「喊」，一排四个喊起来整条就廉价了；
-   15px + 柔一档的色，才像正式的字母头像（Notion / 通讯录那种）。 */
+/* 没立绘的五个（小饭 / 柒 / 阿May / 老K / 自定义）用单字顶。
+   底色由 JS 按人给（TONE 表），同色一排像五张图没加载出来。 */
 .fqc-av i {
-  font-style: normal; font-size: 14px; font-weight: 700;
+  font-style: normal; font-size: 16px; font-weight: 700;
   color: #f0dcc0; letter-spacing: -.4px; line-height: 1;
   opacity: .92;
   text-shadow: 0 1px 2px rgba(0, 0, 0, .45);
 }
-.fqc-av i.long { font-size: 11px; letter-spacing: -.3px; }
+.fqc-av i.long { font-size: 12px; letter-spacing: -.3px; }
 .fqc-r b {
   max-width: 100%; font-size: 10.5px; font-weight: 700; line-height: 1.15;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
@@ -1194,16 +1183,17 @@ img { display: block; }
 }
 .fqc-r.on b { color: #ffd79a; font-weight: 800; }
 /* 逐张入场，延迟按序号给（--i 由 paintRoles 写在 style 上）。
-   一起出现就是一块砖落地；依次铺开才像「抽出来给你看」。
+   一起出现就是一块砖落地；从上往下依次铺开才像「抽出来一排给你看」。
    backwards 让延迟期间停在起始状态，不会先闪一下再动。 */
 .fqc-roles.on .fqc-r {
   animation: fqcCardIn .3s cubic-bezier(.16, 1, .3, 1) backwards;
   animation-delay: calc(var(--i, 0) * 20ms);
 }
 @keyframes fqcCardIn {
-  from { opacity: 0; transform: translateY(8px) scale(.88); }
+  from { opacity: 0; transform: translateX(-7px) scale(.9); }
   to { opacity: 1; transform: none; }
 }
+
 
 /* 换完人，立绘弹一下。
    不弹的话：图换了、声音换了、开场白也说了，但眼睛看到的只是「换了一张 PNG」，

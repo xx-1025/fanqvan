@@ -143,9 +143,6 @@
             '<button class="fqc-ic" data-fqc="off" title="不让它看">' + iconOff() + '</button>' +
           '</div>' +
         '</div>' +
-        /* 换人条：横向一条，从窗口上沿翻出来。列表由 app.js 传进来 ——
-           这个文件不认识角色，只按 art 取头像，免得两边各写一份名字。 */
-        '<div class="fqc-roles" role="group" aria-label="换个人陪你"></div>' +
         /* 形象层：一张容器里叠两张同画布的图。普通角色只有 body 一张；
            阿七多一张 scissor（只含剪刀），绕手指柄环转 —— 身体不动，剪刀动。
            之前把剪刀画进身体图里再整张旋转，用户说「跟丢剪刀了」。 */
@@ -157,7 +154,10 @@
         /* 延迟挂在窗口下沿：灶台边判断「是网慢还是镜头看不清」全靠这个数，
            但它不是给用户读的诗，所以只占一行 11px，不给它抢画面。 */
         '<div class="fqc-lat"></div>' +
-      '</div>';
+      '</div>' +
+      /* 换人面板挂在窗口**外面**：它是屏幕左侧一条竖列，不跟着窗口走。
+         放窗口里的话会被窗口的裁剪/拖动带着跑，也没法贴屏幕边。 */
+      '<div class="fqc-roles" role="group" aria-label="换个人陪你"></div>';
     document.body.appendChild(el);
 
     win = el.querySelector('.fqc-win');
@@ -195,6 +195,13 @@
     /* 拖动：手上有油、手机架得远，写死一个角必然挡到一部分人的锅。
        这里只挪位置，不做甩动 —— 小窗是「窗户」，不是玩具。 */
     dragWin();
+    /* 点画面别处就收起：面板已经不在窗口里，只靠 el 的 click 够不到页面别处。
+       who 按钮要排除 —— pointerdown 先来，收掉了紧接着 click 又打开，等于点不动。 */
+    document.addEventListener('pointerdown', function (e) {
+      if (!rolesEl || !rolesEl.classList.contains('on')) return;
+      if (e.target.closest && (e.target.closest('.fqc-roles') || e.target.closest('[data-fqc="who"]'))) return;
+      toggleRoles(false);
+    }, true);
     /* 横竖屏切换、地址栏收起都会改视口高度；气泡是按视口算的，得跟着重算，
        否则一句正挂着的话会被挪到屏幕外 */
     window.addEventListener('resize', function () {
@@ -352,41 +359,21 @@
       if (bubT) { clearTimeout(bubT); bubT = 0; }
       if (bubEl) bubEl.classList.remove('on');
     }
-    /* 条子放哪：**窗口正下方**，不放上面。
-       上面是人像的头 —— 角色站在窗沿上，身子探出窗口 102px，贴着上沿翻出来
-       正好糊在他脸上；再往上就是气泡的位置，一开口就盖住条子。
-       下面是空的（窗口底边离屏幕底还留 96px），拇指够得着，也不碰脸。
-       窗口被拖到贴近底部、下面放不下时，才翻到人像头顶更高处（.above）。 */
-    if (on && win) {
-      var r = win.getBoundingClientRect();
-      var vh = window.innerHeight || 640;
-      var stripH = rolesEl.offsetHeight || 54;
-      var belowRoom = vh - r.bottom;
-      var aboveRoom = r.top;
-      /* 两边都塞不下（窗口被拖到屏幕正中、屏幕又矮）时仍然选下面 ——
-         宁可压住一点步骤文字，也不要翻到人像头上糊脸。 */
-      var goAbove = belowRoom < stripH + 16 && aboveRoom >= stripH + 112;
-      rolesEl.classList.toggle('above', goAbove);
-      /* 条子是按窗口**右边缘**对齐、往左长的。窗口被拖到屏幕左边时，
-         右边缘只剩一百来像素，条子就往屏幕外长出去 —— 换成贴左边缘。
-         量的是 offsetWidth（visibility 隐藏时也有布局），不用等 .on。 */
-      var dw = rolesEl.offsetWidth || 344;
-      var offLeft = r.right - dw < 6;
-      rolesEl.classList.toggle('left', offLeft);
-    }
+    /* 面板固定在屏幕左边的竖列里，不再跟着窗口算位置 ——
+       窗口拖到哪儿它都不动，只按屏幕高度决定要不要滚。 */
     rolesEl.classList.toggle('on', on);
     var w = el && el.querySelector('[data-fqc="who"]');
     if (w) w.classList.toggle('on', on);
-    /* 打开时把当前那个人滚到条子中间：八个卡在 390 宽里放不下，
-       不定位的话每次都得自己横滑去找「现在我选的是谁」。
-       等 .on 生效、布局算完再量（visibility 隐藏时也有布局，但宽度要算过一遍）。 */
+    /* 打开时把当前那个人滚到面板中间：矮屏一屏放不下八个，
+       不定位的话每次都得自己往下翻去找「现在我选的是谁」。
+       等 .on 生效、布局算完再量。 */
     if (on) {
       requestAnimationFrame(function () {
         if (!rolesEl || !rolesEl.classList.contains('on')) return;
         var c = rolesEl.querySelector('.fqc-r.on');
         if (!c) return;
-        var t = c.offsetLeft - (rolesEl.clientWidth - c.offsetWidth) / 2;
-        rolesEl.scrollLeft = Math.max(0, Math.min(t, rolesEl.scrollWidth - rolesEl.clientWidth));
+        var t = c.offsetTop - (rolesEl.clientHeight - c.offsetHeight) / 2;
+        rolesEl.scrollTop = Math.max(0, Math.min(t, rolesEl.scrollHeight - rolesEl.clientHeight));
       });
     }
   }
