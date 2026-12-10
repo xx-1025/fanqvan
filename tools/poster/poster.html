@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<style>
+@font-face{
+  font-family:'NotoSC';
+  src:url('NotoSansSC-VF.ttf') format('truetype-variations');
+  font-weight:100 900;
+  font-style:normal;
+  font-display:block;
+}
+:root{
+  --paper:#FAF8F1;
+  --ink:#2E2B2C;
+  --brick:#B04A26;
+  --sand:#E9D6B4;
+  --orange:#E2683A;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+html,body{background:var(--paper);}
+body{
+  width:3200px;height:8000px;position:relative;overflow:hidden;
+  font-family:'NotoSC','Microsoft YaHei',sans-serif;
+  color:var(--ink);
+  -webkit-font-smoothing:antialiased;
+}
+.page{position:relative;width:3200px;height:8000px;}
+
+/* ---------- 页眉 ---------- */
+.head{
+  position:absolute;left:198px;right:198px;top:78px;
+  border-top:3px solid var(--ink);
+  border-bottom:3px solid var(--ink);
+  height:186px;
+  display:flex;align-items:center;justify-content:space-between;
+}
+.head span{font-size:46px;font-weight:500;letter-spacing:.5px;}
+.head .r{font-weight:700;}
+
+/* ---------- 标题区 ---------- */
+.eyebrow{
+  position:absolute;left:198px;top:300px;width:2804px;
+  display:flex;align-items:flex-end;justify-content:space-between;
+}
+.eyebrow .t{font-size:62px;font-weight:800;color:var(--brick);letter-spacing:1px;}
+.eyebrow .t i{font-style:normal;font-weight:400;color:#a8724f;margin:0 14px;font-size:54px;}
+.eyebrow .n{font-size:44px;font-weight:400;color:#7d7069;letter-spacing:2px;padding-bottom:10px;}
+
+h1{
+  position:absolute;left:190px;top:430px;width:2820px;
+  font-size:348px;line-height:1.02;font-weight:900;
+  letter-spacing:-6px;
+}
+.sub{
+  position:absolute;left:198px;top:1190px;width:2660px;
+  font-size:66px;line-height:1.62;font-weight:500;color:#3b3532;
+}
+
+/* ---------- 卡片舞台 ---------- */
+.stage{
+  position:absolute;left:198px;top:1462px;width:2804px;height:1732px;
+  background:var(--sand);
+  border-radius:18px;
+  overflow:hidden;
+}
+.stage .wood{
+  position:absolute;inset:0;
+  background:repeating-linear-gradient(180deg,
+    rgba(255,255,255,.16) 0 8px, rgba(255,255,255,0) 8px 104px);
+}
+.stage .warm{
+  position:absolute;inset:0;
+  background:radial-gradient(120% 90% at 18% 6%, rgba(255,255,255,.4), rgba(255,255,255,0) 62%);
+}
+
+.pan{position:absolute;left:10px;top:336px;width:1040px;height:1040px;}
+.pan svg{width:100%;height:100%;display:block;}
+
+/* 手机 */
+.phone{
+  position:absolute;left:944px;top:148px;width:644px;height:1416px;
+  background:#2f2b29;border-radius:94px;
+  padding:20px;
+  box-shadow:0 44px 74px -22px rgba(46,43,44,.44);
+}
+.screen{
+  position:relative;width:100%;height:100%;border-radius:76px;overflow:hidden;
+  background:linear-gradient(178deg,#FFFDF8,#FBF3E6);
+  padding:52px 46px;
+  display:flex;flex-direction:column;
+}
+.scr-top{display:flex;align-items:center;gap:16px;}
+.scr-top .dot{width:18px;height:18px;border-radius:50%;background:#63b07a;}
+.scr-top .lb{font-size:34px;font-weight:700;color:#6d625b;letter-spacing:1px;}
+.dish{font-size:104px;font-weight:900;line-height:1.08;letter-spacing:-2px;margin-top:62px;}
+.stepno{font-size:36px;font-weight:600;color:#8a7c72;margin-top:34px;letter-spacing:1px;}
+.stepname{font-size:70px;font-weight:800;margin-top:8px;}
+.timer{
+  margin-top:50px;background:#F6E7CE;border-radius:26px;
+  padding:52px 0;text-align:center;
+  font-size:180px;font-weight:900;color:var(--brick);
+  letter-spacing:-6px;font-variant-numeric:tabular-nums;
+}
+.btn{
+  margin-top:34px;background:var(--orange);color:#fff;
+  border-radius:22px;height:132px;
+  display:flex;align-items:center;justify-content:center;
+  font-size:58px;font-weight:800;letter-spacing:4px;
+  box-shadow:0 16px 30px -12px rgba(226,104,58,.6);
+}
+.bubble-in{
+  margin-top:auto;
+  background:#fff;border:3px solid #EFE0CC;border-radius:30px;
+  padding:36px 40px;font-size:40px;font-weight:700;line-height:1.42;
+  box-shadow:0 10px 24px -16px rgba(46,43,44,.3);
+}
+.bubble-in em{font-style:normal;color:var(--orange);}
+
+/* 角色 */
+.hero-bub{
+  position:absolute;left:1740px;top:168px;width:790px;
+  background:#FFFDF8;border-radius:36px;padding:44px 50px;
+  box-shadow:0 18px 34px -20px rgba(46,43,44,.36);
+}
+.hero-bub .who{font-size:34px;font-weight:800;color:var(--orange);letter-spacing:3px;margin-bottom:18px;}
+.hero-bub .say{font-size:70px;font-weight:900;line-height:1.3;letter-spacing:-2px;white-space:nowrap;}
+.hero-bub:after{
+  content:'';position:absolute;left:150px;bottom:-27px;width:0;height:0;
+  border-left:32px solid transparent;border-right:32px solid transparent;
+  border-top:28px solid #FFFDF8;
+}
+.hero{position:absolute;left:1806px;top:476px;width:700px;}
+.hero img{width:100%;display:block;}
+
+.roster{
+  position:absolute;left:1698px;top:1430px;width:1010px;
+  display:flex;align-items:center;gap:20px;
+}
+.roster .av{width:132px;height:132px;border-radius:50%;overflow:hidden;background:#FDF3E4;
+  border:4px solid #FDF5E8;box-shadow:0 8px 18px -8px rgba(46,43,44,.5);flex:0 0 auto;}
+.roster .av img{width:100%;height:100%;display:block;}
+.roster .tx{margin-left:18px;font-size:38px;font-weight:800;color:#4f3c2e;letter-spacing:.5px;}
+.roster .tx b{color:var(--brick);}
+
+/* 卡片下方说明 */
+.cap{
+  position:absolute;left:198px;top:3296px;width:2804px;text-align:center;
+  font-size:36px;color:#7a6f66;letter-spacing:2px;font-weight:400;
+}
+.qrwrap{
+  position:absolute;left:198px;right:198px;top:3486px;
+  display:flex;align-items:center;justify-content:space-between;
+}
+.qrwrap .l{font-size:50px;font-weight:700;color:#5f544c;letter-spacing:1px;}
+.qrwrap .l span{display:block;margin-top:18px;font-size:38px;font-weight:400;color:#9c8e83;letter-spacing:1px;}
+.qrwrap .r{display:flex;align-items:center;gap:38px;}
+.qrwrap .r .t{font-size:44px;font-weight:700;color:var(--brick);text-align:right;line-height:1.5;letter-spacing:2px;}
+.qrwrap img{width:400px;height:400px;display:block;border-radius:6px;}
+
+/* ---------- 红区 ---------- */
+.red{
+  position:absolute;left:0;top:4168px;width:3200px;height:3832px;
+  background:#B04A26;
+  padding:186px 198px 380px;
+  color:#FAF8F1;
+  display:flex;flex-direction:column;justify-content:space-between;
+}
+.red .k{font-size:58px;font-weight:800;letter-spacing:7px;color:#EFD3BC;}
+.red .big{
+  margin-top:52px;font-size:180px;line-height:1.38;font-weight:900;
+  letter-spacing:-5px;color:#FDF7EF;white-space:nowrap;
+}
+.red hr{border:0;border-top:3px solid rgba(250,248,241,.30);margin-top:104px;}
+.red .list{margin-top:56px;display:flex;flex-direction:column;gap:44px;}
+.red .li{display:flex;align-items:baseline;gap:44px;}
+.red .li .t{font-size:104px;font-weight:900;letter-spacing:-1px;width:466px;flex:0 0 auto;color:#FDF7EF;}
+.red .li .d{font-size:60px;font-weight:400;color:#FCEBDA;letter-spacing:1px;}
+.red .last{border-top:3px solid rgba(250,248,241,.30);padding-top:86px;}
+.red .footline{font-size:58px;font-weight:700;letter-spacing:2px;color:#FDF7EF;}
+.red .loc{margin-top:30px;font-size:52px;font-weight:400;color:#EACFBA;letter-spacing:2px;}
+</style>
+</head>
+<body>
+<div class="page">
+
+  <div class="head">
+    <span>深圳城市职业学院（深圳技师学院）</span>
+    <span class="r">智能创造者实验班</span>
+  </div>
+
+  <div class="eyebrow">
+    <div class="t">饭圈<i>/</i>fanqvan</div>
+    <div class="n">AI 陪做　v2.67</div>
+  </div>
+
+  <h1>陪做饭的<br>灶台助手</h1>
+
+  <div class="sub">
+    七位 AI 陪做角色轮班守在锅边：看火候、报时间、提醒翻面。<br>
+    摄像头对着灶台，一个人也能做完一道菜。
+  </div>
+
+  <div class="stage">
+    <div class="wood"></div>
+    <div class="warm"></div>
+
+    <div class="pan">
+      <svg viewBox="0 0 1040 1040">
+        <defs>
+          <radialGradient id="gOuter" cx="34%" cy="24%" r="82%">
+            <stop offset="0" stop-color="#5b6875"/><stop offset="1" stop-color="#44515c"/>
+          </radialGradient>
+          <radialGradient id="gInner" cx="40%" cy="28%" r="78%">
+            <stop offset="0" stop-color="#6e7b88"/><stop offset="1" stop-color="#5a6773"/>
+          </radialGradient>
+          <radialGradient id="gSauce" cx="42%" cy="30%" r="80%">
+            <stop offset="0" stop-color="#ab4929"/><stop offset="1" stop-color="#9c3d20"/>
+          </radialGradient>
+          <radialGradient id="gEgg" cx="34%" cy="26%" r="84%">
+            <stop offset="0" stop-color="#f7d791"/><stop offset="1" stop-color="#f2c877"/>
+          </radialGradient>
+          <radialGradient id="gTom" cx="34%" cy="26%" r="82%">
+            <stop offset="0" stop-color="#c94526"/><stop offset="1" stop-color="#b2371c"/>
+          </radialGradient>
+          <clipPath id="pot"><ellipse cx="540" cy="524" rx="372" ry="356"/></clipPath>
+          <filter id="soft" x="-25%" y="-25%" width="150%" height="150%">
+            <feDropShadow dx="0" dy="6" stdDeviation="7" flood-color="#7a3d14" flood-opacity=".24"/>
+          </filter>
+        </defs>
+
+        <ellipse cx="540" cy="552" rx="492" ry="472" fill="#2b343d" opacity=".30"/>
+        <ellipse cx="540" cy="540" rx="490" ry="470" fill="url(#gOuter)"/>
+        <ellipse cx="540" cy="534" rx="428" ry="410" fill="none" stroke="#fff" stroke-opacity=".08" stroke-width="5"/>
+        <ellipse cx="540" cy="532" rx="412" ry="394" fill="url(#gInner)"/>
+        <ellipse cx="540" cy="524" rx="372" ry="356" fill="url(#gSauce)"/>
+
+        <g clip-path="url(#pot)">
+          <g transform="translate(540,524) scale(1.07) translate(-540,-524)"><path d="M525,454 Q455,494 408,486 Q362,478 341,453 Q320,428 314,400 Q307,373 337,352 Q367,331 410,324 Q453,316 496,330 Q538,343 546,373 Q553,402 539,428 Q525,454 490,474 Q455,494 408,486 Z" fill="url(#gEgg)" stroke="#e3ad55" stroke-width="3.5" stroke-opacity=".7"/><path d="M629,451 Q542,446 525,421 Q507,396 512,373 Q518,350 533,327 Q548,304 589,299 Q630,293 664,308 Q698,323 706,347 Q713,372 705,397 Q697,421 663,436 Q629,451 586,448 Q542,446 525,421 Z" fill="url(#gEgg)" stroke="#e3ad55" stroke-width="3.5" stroke-opacity=".7"/><path d="M311,362 Q265,329 266,306 Q267,283 288,265 Q309,247 344,243 Q378,239 401,254 Q425,270 439,288 Q454,306 449,330 Q444,354 410,362 Q376,370 344,366 Q311,362 288,345 Q265,329 266,306 Z" fill="url(#gEgg)" stroke="#e3ad55" stroke-width="3.5" stroke-opacity=".7"/><path d="M547,502 Q560,456 577,436 Q594,415 630,416 Q665,416 697,425 Q728,434 741,456 Q753,479 745,503 Q737,528 703,542 Q668,556 629,550 Q590,544 569,523 Q547,502 554,479 Q560,456 577,436 Z" fill="url(#gEgg)" stroke="#e3ad55" stroke-width="3.5" stroke-opacity=".7"/><path d="M319,520 Q372,475 416,471 Q459,467 501,479 Q543,491 553,520 Q563,549 552,577 Q541,606 498,613 Q455,621 415,617 Q376,614 344,595 Q313,576 316,548 Q319,520 345,497 Q372,475 416,471 Z" fill="url(#gEgg)" stroke="#e3ad55" stroke-width="3.5" stroke-opacity=".7"/><path d="M534,541 Q612,530 643,545 Q674,561 681,584 Q688,607 677,628 Q667,649 638,664 Q608,679 572,673 Q535,667 507,649 Q480,631 485,606 Q490,581 512,561 Q534,541 573,535 Q612,530 643,545 Z" fill="url(#gEgg)" stroke="#e3ad55" stroke-width="3.5" stroke-opacity=".7"/><path d="M341,414 Q391,441 409,460 Q427,479 407,497 Q387,515 363,530 Q339,545 306,538 Q273,532 252,515 Q231,499 229,477 Q227,455 251,439 Q275,423 308,418 Q341,414 366,427 Q391,441 409,460 Z" fill="url(#gEgg)" stroke="#e3ad55" stroke-width="3.5" stroke-opacity=".7"/><path d="M581,260 Q615,297 597,315 Q578,333 554,345 Q531,358 502,351 Q474,344 458,329 Q442,313 436,293 Q429,273 454,262 Q479,250 506,243 Q533,236 557,248 Q581,260 598,278 Q615,297 597,315 Z" fill="url(#gEgg)" stroke="#e3ad55" stroke-width="3.5" stroke-opacity=".7"/><path d="M625,487 Q600,524 575,534 Q551,544 520,544 Q488,544 475,524 Q461,505 460,485 Q458,464 476,447 Q493,429 523,432 Q552,436 579,441 Q606,447 615,467 Q625,487 612,505 Q600,524 575,534 Z" fill="url(#gEgg)" stroke="#e3ad55" stroke-width="3.5" stroke-opacity=".7"/><path d="M457,672 Q405,688 376,686 Q348,684 334,667 Q321,650 315,631 Q309,612 328,596 Q347,579 378,578 Q409,576 429,590 Q449,603 463,619 Q477,635 467,654 Q457,672 431,680 Q405,688 376,686 Z" fill="url(#gEgg)" stroke="#e3ad55" stroke-width="3.5" stroke-opacity=".7"/><path d="M688,660 Q636,654 617,640 Q599,626 602,608 Q606,589 623,575 Q639,561 665,558 Q691,555 712,566 Q733,576 743,593 Q752,609 744,626 Q735,644 711,652 Q688,660 662,657 Q636,654 617,640 Z" fill="url(#gEgg)" stroke="#e3ad55" stroke-width="3.5" stroke-opacity=".7"/><g stroke="#cf8f2a" fill="none" opacity=".28" stroke-linecap="round"><path d="M368,378 Q430,344 486,378" stroke-width="7"/><path d="M486,566 Q534,548 580,572" stroke-width="7"/><path d="M584,412 Q626,396 662,424" stroke-width="6"/><path d="M330,470 Q362,452 392,468" stroke-width="6"/></g></g>
+          <path d="M638,439 Q625,475 602,484 Q579,492 556,487 Q532,481 518,466 Q505,452 502,432 Q499,413 518,399 Q536,385 561,384 Q586,383 606,393 Q627,403 632,421 Q638,439 631,457 Q625,475 602,484 Z" fill="url(#gTom)"/><ellipse cx="550" cy="417" rx="14" ry="8" fill="#ffb492" opacity=".22" transform="rotate(-24 570 436)"/><path d="M432,385 Q390,385 372,380 Q354,376 339,362 Q324,349 335,334 Q346,318 363,312 Q380,305 400,302 Q420,300 433,312 Q445,325 451,341 Q457,357 444,371 Q432,385 411,385 Q390,385 372,380 Z" fill="url(#gTom)"/><ellipse cx="377" cy="328" rx="12" ry="7" fill="#ffb492" opacity=".22" transform="rotate(-24 394 344)"/><path d="M489,684 Q447,665 443,645 Q439,626 455,614 Q470,601 487,590 Q503,580 524,586 Q545,592 558,606 Q572,620 565,635 Q558,651 546,664 Q533,677 511,681 Q489,684 468,675 Q447,665 443,645 Z" fill="url(#gTom)"/><ellipse cx="490" cy="614" rx="13" ry="7" fill="#ffb492" opacity=".22" transform="rotate(-24 508 632)"/><path d="M267,583 Q262,552 276,541 Q291,531 308,524 Q326,516 341,527 Q356,538 365,551 Q373,564 366,578 Q358,591 344,601 Q330,611 312,607 Q294,603 281,593 Q267,583 265,567 Q262,552 276,541 Z" fill="url(#gTom)"/><ellipse cx="303" cy="551" rx="11" ry="6" fill="#ffb492" opacity=".22" transform="rotate(-24 318 566)"/><path d="M632,535 Q658,510 678,511 Q699,513 711,525 Q722,536 730,550 Q738,563 727,577 Q717,590 699,593 Q681,597 661,596 Q640,594 634,579 Q627,564 630,550 Q632,535 645,523 Q658,510 678,511 Z" fill="url(#gTom)"/><ellipse cx="664" cy="541" rx="11" ry="6" fill="#ffb492" opacity=".22" transform="rotate(-24 680 556)"/><path d="M448,294 Q476,303 487,311 Q497,319 498,331 Q499,343 488,351 Q477,359 462,363 Q447,368 433,361 Q419,353 419,342 Q419,330 420,318 Q421,306 434,300 Q448,294 462,298 Q476,303 487,311 Z" fill="url(#gTom)"/><ellipse cx="443" cy="318" rx="9" ry="5" fill="#ffb492" opacity=".22" transform="rotate(-24 456 330)"/>
+          <path d="M406,468 Q397,495 387,507 Q376,519 356,521 Q335,524 320,513 Q305,502 304,488 Q302,474 307,460 Q312,447 330,438 Q347,429 366,436 Q385,443 395,455 Q406,468 401,481 Q397,495 387,507 Z" fill="url(#gTom)"/><ellipse cx="335" cy="462" rx="12" ry="6" fill="#ffb492" opacity=".22" transform="rotate(-24 352 478)"/><path d="M677,479 Q654,498 637,502 Q621,506 603,501 Q584,496 580,481 Q577,466 582,452 Q587,438 604,433 Q621,427 639,429 Q656,431 670,441 Q683,451 680,465 Q677,479 665,489 Q654,498 637,502 Z" fill="url(#gTom)"/><ellipse cx="615" cy="452" rx="11" ry="6" fill="#ffb492" opacity=".22" transform="rotate(-24 630 466)"/><path d="M502,441 Q470,448 455,443 Q439,438 435,426 Q431,413 433,401 Q434,388 447,379 Q460,370 477,372 Q495,374 503,385 Q511,396 516,408 Q521,420 511,430 Q502,441 486,445 Q470,448 455,443 Z" fill="url(#gTom)"/><ellipse cx="461" cy="397" rx="10" ry="5" fill="#ffb492" opacity=".22" transform="rotate(-24 474 410)"/><path d="M301,466 Q272,458 264,449 Q255,439 256,426 Q257,414 270,406 Q283,399 298,401 Q313,402 326,408 Q340,413 340,425 Q341,437 334,447 Q328,457 314,461 Q301,466 287,462 Q272,458 264,449 Z" fill="url(#gTom)"/><ellipse cx="288" cy="420" rx="9" ry="5" fill="#ffb492" opacity=".22" transform="rotate(-24 300 432)"/><g transform="translate(486,382) rotate(24)"><rect x="-8" y="-15" width="16" height="30" rx="8" fill="#78994f"/></g><g transform="translate(352,392) rotate(-38)"><rect x="-8" y="-15" width="16" height="30" rx="8" fill="#78994f"/></g><g transform="translate(642,414) rotate(52)"><rect x="-8" y="-15" width="16" height="30" rx="8" fill="#78994f"/></g><g transform="translate(548,540) rotate(14)"><rect x="-8" y="-15" width="16" height="30" rx="8" fill="#78994f"/></g><g transform="translate(398,482) rotate(-22)"><rect x="-8" y="-15" width="16" height="30" rx="8" fill="#78994f"/></g><g transform="translate(614,506) rotate(66)"><rect x="-8" y="-15" width="16" height="30" rx="8" fill="#78994f"/></g><g transform="translate(316,514) rotate(40)"><rect x="-8" y="-15" width="16" height="30" rx="8" fill="#78994f"/></g><g transform="translate(496,668) rotate(-12)"><rect x="-8" y="-15" width="16" height="30" rx="8" fill="#78994f"/></g><g transform="translate(694,478) rotate(20)"><rect x="-8" y="-15" width="16" height="30" rx="8" fill="#78994f"/></g><g transform="translate(292,384) rotate(-30)"><rect x="-8" y="-15" width="16" height="30" rx="8" fill="#78994f"/></g><g transform="translate(430,568) rotate(50)"><rect x="-8" y="-15" width="16" height="30" rx="8" fill="#78994f"/></g><g transform="translate(590,340) rotate(-18)"><rect x="-8" y="-15" width="16" height="30" rx="8" fill="#78994f"/></g>
+          <ellipse cx="540" cy="524" rx="352" ry="336" fill="none" stroke="#000" stroke-opacity=".10" stroke-width="30"/>
+        </g>
+        <ellipse cx="540" cy="524" rx="372" ry="356" fill="none" stroke="rgba(0,0,0,.22)" stroke-width="7"/>
+        <ellipse cx="398" cy="292" rx="120" ry="58" fill="#fff" opacity=".06" transform="rotate(-24 398 292)"/>
+      </svg>
+    </div>
+
+    <div class="phone">
+      <div class="screen">
+        <div class="scr-top"><i class="dot"></i><span class="lb">小饭 · 正看着锅</span></div>
+        <div class="dish">番茄炒蛋</div>
+        <div class="stepno">步骤 02 / 03</div>
+        <div class="stepname">倒入蛋液</div>
+        <div class="timer">00:30</div>
+        <div class="btn">读本步</div>
+        <div class="bubble-in">再煎 20 秒，<em>我盯着</em>。</div>
+      </div>
+    </div>
+
+    <div class="hero-bub">
+      <div class="who">小 饭</div>
+      <div class="say">火有点大，先关小一格。</div>
+    </div>
+    <div class="hero"><img src="xiaofan.webp" alt=""></div>
+
+    <div class="roster">
+      <div class="av"><img src="av_a7.png" alt=""></div>
+      <div class="av"><img src="av_jun.png" alt=""></div>
+      <div class="av"><img src="av_yan.png" alt=""></div>
+      <div class="tx"><b>七位</b>角色，随时换人</div>
+    </div>
+  </div>
+
+  <div class="cap">示意图，界面与菜谱以实际版本为准</div>
+
+  <div class="qrwrap">
+    <div class="l">扫码看线上版<span>饭圈 / fanqvan　手机浏览器直接打开</span></div>
+    <div class="r">
+      <div class="t">扫码看项目</div>
+      <img src="qr.png" alt="">
+    </div>
+  </div>
+
+  <div class="red">
+    <div>
+      <div class="k">研发进展</div>
+      <div class="big">菜谱拆步、语音朗读、计时，<br>现在灶台边还多了一个人。</div>
+      <hr>
+    </div>
+    <div>
+      <div class="k">现在已经能做什么</div>
+      <div class="list">
+        <div class="li"><span class="t">拆步跟做</span><span class="d">一道菜拆成 3~6 步，屏幕上一次只放一步</span></div>
+        <div class="li"><span class="t">语音朗读</span><span class="d">手上沾着油，也能听下一句该干什么</span></div>
+        <div class="li"><span class="t">看锅提醒</span><span class="d">摄像头对着灶台，糊之前先喊你一声</span></div>
+      </div>
+      <hr>
+    </div>
+    <div>
+      <div class="k">希望和企业一起验证</div>
+      <div class="big">请真厨师出题，看新手能不能<br>靠它独立做完一道菜。</div>
+    </div>
+    <div class="last">
+      <div class="footline">现场交流　饭圈项目组</div>
+      <div class="loc">企业专家研讨会</div>
+    </div>
+  </div>
+
+</div>
+</body>
+</html>
