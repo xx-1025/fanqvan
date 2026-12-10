@@ -193,11 +193,16 @@ h1{
   position:absolute;left:198px;right:198px;top:3486px;
   display:flex;align-items:center;justify-content:space-between;
 }
-.qrwrap .l{font-size:50px;font-weight:700;color:#5f544c;letter-spacing:1px;}
-.qrwrap .l span{display:block;margin-top:18px;font-size:38px;font-weight:400;color:#9c8e83;letter-spacing:1px;}
-.qrwrap .r{display:flex;align-items:center;gap:38px;}
-.qrwrap .r .t{font-size:44px;font-weight:700;color:var(--brick);text-align:right;line-height:1.5;letter-spacing:2px;}
-.qrwrap img{width:400px;height:400px;display:block;border-radius:6px;}
+.qrwrap .l{font-size:64px;font-weight:800;color:#4a423b;letter-spacing:1px;line-height:1.25;}
+.qrwrap .l span{display:block;margin-top:22px;font-size:40px;font-weight:400;color:#9c8e83;letter-spacing:1px;}
+.qrwrap .r{display:flex;align-items:flex-end;gap:76px;}
+.qrwrap .q{text-align:center;}
+.qrwrap .q .t{font-size:38px;font-weight:800;color:var(--brick);letter-spacing:1px;line-height:1.3;}
+.qrwrap .q .t b{display:block;font-size:26px;font-weight:500;color:#9c8e83;letter-spacing:.5px;margin-top:10px;}
+.qrwrap .q img{display:block;border-radius:6px;margin-top:20px;background:#FAF8F1;}
+.qrwrap .q.big img{width:372px;height:372px;}
+.qrwrap .q.small img{width:292px;height:292px;margin-top:20px;}
+.qrwrap .q.small .t{padding-top:20px;}
 
 /* ---------- 红区 ---------- */
 .red{
@@ -387,10 +392,16 @@ h1{
   <div class="cap">示意图，界面与菜谱以实际版本为准</div>
 
   <div class="qrwrap">
-    <div class="l">扫码看线上版<span>饭圈 / fanqvan　手机浏览器直接打开</span></div>
+    <div class="l">扫码看项目<span>源代码托管在 GitHub　线上版可直接打开</span></div>
     <div class="r">
-      <div class="t">扫码看项目</div>
-      <img src="qr.png" alt="">
+      <div class="q big">
+        <div class="t">源码仓库<b>GitHub　xx-1025/fanqvan</b></div>
+        <img src="qr_github.png" alt="">
+      </div>
+      <div class="q small">
+        <div class="t">线上试用<b>手机浏览器直接打开</b></div>
+        <img src="qr.png" alt="">
+      </div>
     </div>
   </div>
 
