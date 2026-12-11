@@ -97,7 +97,7 @@ docs/
   ai-persona.md        陪做人格的工程做法（为什么不能写形容词）
   proposal.md          项目申报内容
   security-hardening.md  安全加固说明
-  pentest-round2.md    第二轮回队自测报告（问题均已修复）
+  pentest-round2.md    第二轮红队自测报告（问题均已修复）
   account-exposure.md  账号信息暴露自测报告
 tools/                 抠图 / 帧序列 / 展板生成等一次性脚本
 data/                  运行期数据（不入库，首次启动自动生成）
