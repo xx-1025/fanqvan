@@ -42,7 +42,7 @@ fanqvan/
 ├── package.json           # 只有 name/version/scripts.start
 ├── ai.config.json         # 云端模型配置（含 key，.gitignore 排除）
 ├── CHANGELOG.md           # 按天记录改动
-├── 饭圈-框架与设计.md      # 本文
+├── architecture.md         # 本文（技术框架与设计）
 ├── data/                  # 运行时数据（.gitignore 排除）
 │   ├── db.json            # 主库
 │   ├── security.log       # 安全日志（4MB 轮转）

@@ -1,4 +1,4 @@
-# AI.md —— 陪做角色（小饭 / 阿七·柒 / 自定义）
+# 陪做角色人格设计（小饭 / 阿七 / 柒 / 自定义）
 
 四个场景共用一个人格：拆步骤、厨房急诊、拍给我看、盯锅。
 人格的**唯一源**是 `server.js` 里的 `PERSONA_XIAOFAN` / `PERSONA_A7` / `PERSONA_QI` / `customPersona()`，
