@@ -99,6 +99,7 @@ docs/
   security-hardening.md  安全加固说明
   pentest-round2.md    第二轮红队自测报告（问题均已修复）
   account-exposure.md  账号信息暴露自测报告
+  direction.md         方向判断与后续路线（定位 / 收入结构 / 能力盘点 / 风险）
 tools/                 抠图 / 帧序列 / 展板生成等一次性脚本
 data/                  运行期数据（不入库，首次启动自动生成）
 ```
